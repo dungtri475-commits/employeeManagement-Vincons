@@ -1,0 +1,92 @@
+<section class="input-employee-card" aria-labelledby="page-banner-title">
+  <header class="input-employee-banner">
+    <h1 id="page-banner-title" class="input-employee-banner__title">
+      QUẢN LÝ HỌC VIÊN
+    </h1>
+  </header>
+
+  <h2 class="input-employee-heading">Nhập thông tin</h2>
+
+  <form id="input-employee-form" class="input-employee-form" novalidate>
+    <div class="form-group" data-field="employeeCode">
+      <label class="form-label" for="employeeCode">Mã nhân viên</label>
+      <input
+        id="employeeCode"
+        name="employeeCode"
+        type="text"
+        class="form-control"
+        placeholder="Nhập thông tin"
+        autocomplete="off"
+        required
+      />
+      <p class="form-error" id="employeeCode-error" role="alert"></p>
+    </div>
+
+    <div class="form-group" data-field="fullName">
+      <label class="form-label" for="fullName">Họ và tên</label>
+      <input
+        id="fullName"
+        name="fullName"
+        type="text"
+        class="form-control"
+        placeholder="Nhập thông tin"
+        autocomplete="name"
+        required
+      />
+      <p class="form-error" id="fullName-error" role="alert"></p>
+    </div>
+
+    <div class="form-group" data-field="phoneNumber">
+      <label class="form-label" for="phoneNumber">Số điện thoại</label>
+      <input
+        id="phoneNumber"
+        name="phoneNumber"
+        type="tel"
+        inputmode="tel"
+        class="form-control"
+        placeholder="Nhập thông tin"
+        autocomplete="tel"
+        required
+      />
+      <p class="form-error" id="phoneNumber-error" role="alert"></p>
+    </div>
+
+    <div class="form-group" data-field="subject">
+      <label class="form-label" for="subject">Môn học</label>
+      <input
+        id="subject"
+        name="subject"
+        type="text"
+        class="form-control"
+        placeholder="Nhập thông tin"
+        autocomplete="off"
+        required
+      />
+      <p class="form-error" id="subject-error" role="alert"></p>
+    </div>
+
+    <div class="form-group" data-field="regiment">
+      <label class="form-label" for="regiment">Trung đoàn</label>
+      <input
+        id="regiment"
+        name="regiment"
+        type="text"
+        class="form-control"
+        placeholder="Nhập thông tin"
+        autocomplete="off"
+        required
+      />
+      <p class="form-error" id="regiment-error" role="alert"></p> 
+    </div>
+
+    <div class="form-actions">
+      <button type="button" id="btn-reset" class="btn btn-secondary">
+        Làm mới
+      </button>
+      <button type="submit" id="btn-submit" class="btn btn-primary">
+        <span class="btn__spinner" aria-hidden="true"></span>
+        <span class="btn__label">Lưu dữ liệu</span>
+      </button>
+    </div>
+  </form>
+</section>

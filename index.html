@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý học viên - Nhập thông tin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles/global.css" />
+  </head>
+  <body>
+    <main id="app" class="app-shell" aria-live="polite">
+      <div class="router-loading">Đang tải giao diện...</div>
+    </main>
+
+    <div
+      id="toast-container"
+      class="toast-container"
+      aria-live="assertive"
+      aria-atomic="true"
+    ></div>
+
+    <!-- Front-end Services -->
+    <script src="./services/employeeService.js" defer></script>
+
+    <!-- Route Config & Page Controllers -->
+    <script src="./route/route.js" defer></script>
+    <script src="./page/inputEmployee/inputEmployee.js" defer></script>
+
+    <!-- SPA Router -->
+    <script src="./router/router.js" defer></script>
+  </body>
+</html>
