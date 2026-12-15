@@ -1,4 +1,10 @@
-const EMPLOYEE_LABELS_ = Object.freeze(["Mã nhân viên", "Họ tên", "Số điện thoại", "Môn học", "Trung đoàn"]);
+const EMPLOYEE_LABELS_ = Object.freeze([
+  "Mã nhân viên",
+  "Họ tên", 
+  "Số điện thoại", 
+  "Môn học", 
+  "Trung đoàn"
+  ]);
 
 /** Chuyển đổi giữa các dòng trong trang tính Data và đối tượng Employee. */
 class EmployeeRepository {

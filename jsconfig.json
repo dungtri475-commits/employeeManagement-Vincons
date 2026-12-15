@@ -3,6 +3,9 @@
     "target": "ES2022",
     "types": [
       "google-apps-script"
+    ],
+    "typeRoots": [
+      "./.gas-sync/typings"
     ]
   },
   "include": [

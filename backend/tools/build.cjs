@@ -13,6 +13,16 @@ function localSettings(file) {
   return fs.existsSync(path.join(root, file)) ? JSON.parse(read(file)) : {};
 }
 
+// Web tĩnh nhận URL công khai khi build. Bản Production cần cấu hình riêng trên Vercel.
+function resolveWebAppUrl(env = process.env) {
+  const url = env.APPS_SCRIPT_URL?.trim();
+  if (url) return url;
+  if (env.VERCEL_ENV === "production") {
+    throw new Error("Thiếu APPS_SCRIPT_URL trên Vercel Production. Cần URL Web App kết thúc bằng /exec.");
+  }
+  return localSettings(apiFile).webAppUrl;
+}
+
 function deploymentConfig(requireTarget = false) {
   const clasp = localSettings(".clasp.json");
   const { dataSheetId = null } = localSettings("deployment.local.json");
@@ -123,7 +133,7 @@ function writeFiles(folder, files) {
 function run(command) {
   if (!["build", "web", "backend", "prepare"].includes(command)) throw new Error("Lệnh build sai.");
   if (command === "build" || command === "web") {
-    const { webAppUrl } = localSettings(apiFile);
+    const webAppUrl = resolveWebAppUrl();
     writeFiles("dist/web", webFiles(webAppUrl));
     if (!webAppUrl) console.warn("Chưa cấu hình webAppUrl. Bản web chỉ dùng để kiểm thử giao diện.");
   }
@@ -135,4 +145,4 @@ function run(command) {
 }
 
 if (require.main === module) run(process.argv[2]);
-module.exports = { webFiles, buildFrontend, backendFiles, deploymentConfig };
+module.exports = { webFiles, buildFrontend, backendFiles, deploymentConfig, resolveWebAppUrl };

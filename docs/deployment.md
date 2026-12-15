@@ -12,6 +12,12 @@ Dùng Node.js 24, npm và clasp 3. Chạy lệnh trong thư mục chứa `packag
 
 Chỉ URL Web App được dùng trong bản web tĩnh và người dùng trình duyệt có thể thấy URL này. Giữ riêng các tệp local, thông tin đăng nhập, bản sao dữ liệu và thư mục dist.
 
+## Kết nối Vercel với Apps Script
+
+Trong Settings → Environment Variables của dự án, đặt `APPS_SCRIPT_URL` cho Production bằng URL Web App kết thúc bằng `/exec`. Chọn URL của bản triển khai đã kiểm tra với đúng tab Data. Dùng URL thử nghiệm riêng cho Preview nếu cần gửi dữ liệu thử. Chỉ URL công khai này được nhúng vào JavaScript của trang web. Không điền token, đường dẫn bảng tính hay URL trình chỉnh sửa Apps Script.
+
+Chạy `npm run build:web` từ thư mục gốc và dùng `dist/web` làm Output Directory. Sau khi thay đổi biến, cần tạo bản build mới. Trên máy phát triển, `APPS_SCRIPT_URL` được ưu tiên hơn `front-end/api.local.json`. Bản Production trên Vercel sẽ dừng với thông báo cụ thể nếu thiếu biến. Trong HTML Service, biểu mẫu tiếp tục dùng `google.script.run`.
+
 ## Kiểm tra gói
 
 ```sh
