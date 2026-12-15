@@ -1,0 +1,103 @@
+/** Kiểm tra định dạng từng trường và toàn bộ học viên trước khi ghi vào Data. */
+class EmployeeValidator {
+  /**
+   * Kiểm tra cả năm trường ở bước lưu để chặn bản ghi không hợp lệ.
+   * @param {Employee} employee Học viên đã được Service chuẩn hóa.
+   * @throws {EmployeeError} Gộp thông báo của tất cả trường sai vào một lỗi nghiệp vụ.
+   */
+  validate(employee) {
+    const result = this.inspect(employee.toJSON());
+    if (!result.valid) {
+      throw new EmployeeError(Object.values(result.errors).join(" "), "VALIDATION_ERROR", result.errors);
+    }
+  }
+
+  /**
+   * Chạy quy tắc của từng trường được chọn và gom lỗi theo tên trường để hiển thị trên form.
+   * Lỗi ngoài phạm vi kiểm tra dữ liệu được chuyển tiếp cho Controller xử lý.
+   * @param {Object} data Dữ liệu đã chuẩn hóa của học viên.
+   * @param {string[]} [fields] Các trường cần kiểm tra, mặc định là cả năm trường.
+   * @returns {Object} valid cho biết kết quả chung, errors chứa thông báo của từng trường sai.
+   */
+  inspect(data, fields = EMPLOYEE_FIELDS_) {
+    const checks = {
+      employeeId: this.validateEmployeeId,
+      fullName: this.validateFullName,
+      phoneNumber: this.validatePhoneNumber,
+      subject: this.validateSubject,
+      regiment: this.validateRegiment,
+    };
+    const errors = {};
+    for (const field of fields) {
+      try {
+        checks[field].call(this, data[field]);
+      } catch (error) {
+        if (!(error instanceof EmployeeError)) throw error;
+        errors[field] = error.message;
+      }
+    }
+    return { valid: Object.keys(errors).length === 0, errors };
+  }
+
+  /**
+   * Kiểm tra mã dài ít nhất hai ký tự và bắt đầu bằng chữ hoặc số.
+   * Ngoài chữ và số, phần còn lại cho phép dấu chấm, gạch dưới, gạch chéo và gạch ngang.
+   */
+  validateEmployeeId(id) {
+    this.validateText_(id, "Mã nhân viên", 2);
+    if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}._/-]*$/u.test(id)) {
+      throw new EmployeeError("Mã nhân viên phải bắt đầu bằng chữ hoặc số và chỉ dùng thêm dấu chấm, gạch dưới, gạch ngang hoặc gạch chéo.");
+    }
+  }
+
+  /**
+   * Kiểm tra họ tên có ít nhất hai ký tự, hỗ trợ chữ có dấu và chỉ cho phép
+   * khoảng trắng, nháy đơn, dấu chấm hoặc gạch nối giữa các phần tên.
+   */
+  validateFullName(name) {
+    this.validateText_(name, "Họ và tên", 2);
+    if (!/^\p{L}[\p{L}\p{M}]*(?:[ '’.-]\p{L}[\p{L}\p{M}]*)*$/u.test(name)) {
+      throw new EmployeeError("Họ và tên chỉ được chứa chữ, khoảng trắng, dấu chấm, gạch nối hoặc dấu nháy đơn.");
+    }
+  }
+
+  /** Kiểm tra số đã bỏ dấu phân cách, bắt đầu bằng 0 hoặc +84 và theo sau là 9 hoặc 10 chữ số. */
+  validatePhoneNumber(phone) {
+    if (!phone) throw new EmployeeError("Vui lòng nhập số điện thoại.");
+    if (typeof phone !== "string" || !/^(?:0|\+84)[0-9]{9,10}$/.test(phone)) {
+      throw new EmployeeError("Số điện thoại phải bắt đầu bằng 0 hoặc +84, sau đó là 9 hoặc 10 chữ số.");
+    }
+  }
+
+  /** Kiểm tra môn học bắt buộc phải có ít nhất một chữ cái hoặc chữ số. */
+  validateSubject(subject) {
+    this.validateText_(subject, "Môn học", 1);
+  }
+
+  /** Kiểm tra tên hoặc số hiệu trung đoàn theo các quy tắc văn bản bắt buộc. */
+  validateRegiment(regiment) {
+    this.validateText_(regiment, "Trung đoàn", 1);
+  }
+
+  /**
+   * Kiểm tra các điều kiện chung về độ dài, nội dung và ký tự được phép trước khi ghi vào ô.
+   * @param {string} value Giá trị văn bản cần kiểm tra.
+   * @param {string} label Nhãn tiếng Việt dùng trong thông báo lỗi.
+   * @param {number} minLength Số ký tự Unicode tối thiểu sau khi chuẩn hóa.
+   * @throws {EmployeeError} Khi giá trị trống, quá ngắn, thiếu chữ và số hoặc chứa ký tự bị cấm.
+   */
+  validateText_(value, label, minLength) {
+    const text = employeeText_(value);
+    if (!text) throw new EmployeeError("Vui lòng nhập " + label.toLowerCase() + ".");
+    if (Array.from(text).length < minLength) {
+      throw new EmployeeError(label + " cần tối thiểu " + minLength + " ký tự.");
+    }
+    // Chặn dấu bằng ở đầu vì setValues sẽ diễn giải nội dung ô thành công thức.
+    if (text.startsWith("=") || /[\p{Cc}\p{Cf}]/u.test(text)) {
+      throw new EmployeeError(label + " chứa ký tự không hợp lệ.");
+    }
+    if (!/[\p{L}\p{N}]/u.test(text)) {
+      throw new EmployeeError(label + " cần có ít nhất một chữ cái hoặc chữ số.");
+    }
+  }
+}

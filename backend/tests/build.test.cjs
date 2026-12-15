@@ -1,0 +1,44 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const vm = require("node:vm");
+const { createRuntime, config } = require("./runtime.cjs");
+const { webFiles, backendFiles, buildFrontend } = require("../tools/build.cjs");
+
+test("static web package excludes local configuration and server code", () => {
+  const url = "https://script.google.com/macros/s/offline-test/exec";
+  const files = webFiles(url);
+  assert.ok(files["services/employeeService.js"].includes(url));
+  assert.ok(Object.keys(files).every(name => !/\.json$|\.gs$|\.local\./.test(name)));
+  assert.throws(() => webFiles("https://example.test/exec"), /webAppUrl/);
+  for (const [, file] of files["index.html"].matchAll(/(?:src|href)="\.\/([^"]+)"/g)) {
+    assert.ok(files[file], file);
+  }
+});
+
+test("build a complete HTML Service response with the exact page template and styles", () => {
+  const html = createRuntime().api.doGet().html;
+  const web = webFiles();
+  assert.equal(html, buildFrontend(web));
+  assert.doesNotMatch(html, /(?:src|href)="\.\/|offline-spreadsheet/);
+  assert.ok(html.includes(web["styles/global.css"]));
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 4);
+  for (const [, code] of scripts) new vm.Script(code);
+  for (const ext of ["html", "css"]) {
+    const asset = html.match(new RegExp('data:text/' + ext + ';charset=utf-8;base64,([^"]+)'));
+    assert.ok(asset);
+    assert.equal(Buffer.from(asset[1], "base64").toString(), web["page/inputEmployee/inputEmployee." + ext]);
+  }
+  delete web["page/inputEmployee/inputEmployee.html"];
+  assert.throws(() => buildFrontend(web), /Thiếu tài nguyên/);
+});
+
+test("package only the manifest, HTML and Apps Script layers", () => {
+  const files = backendFiles(config);
+  assert.equal(JSON.parse(files["appsscript.json"]).runtimeVersion, "V8");
+  assert.ok(files["backend/core/DeploymentConfig.gs"].includes(config.parentId));
+  for (const [name, contents] of Object.entries(files)) {
+    assert.match(name, /^(appsscript\.json|front-end\/index\.html|backend\/[a-z]+\/\w+\.gs)$/);
+    if (name !== "backend/core/DeploymentConfig.gs") assert.ok(!contents.includes(config.parentId));
+  }
+});

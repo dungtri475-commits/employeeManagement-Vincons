@@ -1,0 +1,20 @@
+{
+  "name": "employeemanagement-vincons",
+  "version": "1.0.0",
+  "description": "Biểu mẫu học viên và dịch vụ Google Apps Script",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test \"backend/tests/*.test.cjs\"",
+    "build": "node backend/tools/build.cjs build",
+    "build:web": "node backend/tools/build.cjs web",
+    "build:pages": "npm run build:web",
+    "build:backend": "node backend/tools/build.cjs backend",
+    "clasp:status": "node backend/tools/build.cjs prepare && clasp status",
+    "clasp:push": "node backend/tools/build.cjs prepare && clasp push"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@types/google-apps-script": "^2.0.18"
+  }
+}

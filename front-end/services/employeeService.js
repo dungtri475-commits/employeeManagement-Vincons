@@ -5,7 +5,7 @@
 
   // URL công khai của bản triển khai Web App. Chỉ server biết ID bảng tính.
   const CONFIG = {
-    apiBaseUrl: "https://script.google.com/macros/s/AKfycbxEIHQ_fDOD3QK7MnAPLcr8SDXoEELzM8axozrJKHoQ_CM39WIprVMyfnJN4LjCzuxbIA/exec",
+    apiBaseUrl: "",
   };
 
   function hasAppsScriptRuntime() {
@@ -34,6 +34,12 @@
 
   /** Gửi JSON qua CORS, đọc phản hồi sau khi Google chuyển hướng đến Content Service. */
   async function post(action, data) {
+    // Khi mở front-end qua máy chủ local, chỉ đọc URL công khai của Web App.
+    if (!CONFIG.apiBaseUrl) {
+      const config = await window.fetch("./api.local.json", { credentials: "omit", cache: "no-store" });
+      if (!config.ok) throw new Error("Chưa cấu hình URL Web App.");
+      CONFIG.apiBaseUrl = (await config.json()).webAppUrl;
+    }
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(CONFIG.apiBaseUrl)) {
       throw new Error("Đường dẫn Web App không hợp lệ.");
     }

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.gas-sync/
+.vscode/
+.clasp.json
+.clasprc.json
+*.local.json
+.env
+.env.*
+!.env.example
+*.zip
+*.log
+backend/core/DeploymentConfig.gs
