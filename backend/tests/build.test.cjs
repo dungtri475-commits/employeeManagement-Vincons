@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const vm = require("node:vm");
 const { createRuntime, config } = require("./runtime.cjs");
-const { webFiles, backendFiles, buildFrontend } = require("../tools/build.cjs");
+const { webFiles, backendFiles, buildFrontend, resolveWebAppUrl } = require("../tools/build.cjs");
 
 test("static web package excludes local configuration and server code", () => {
   const url = "https://script.google.com/macros/s/offline-test/exec";
@@ -38,7 +38,29 @@ test("package only the manifest, HTML and Apps Script layers", () => {
   assert.equal(JSON.parse(files["appsscript.json"]).runtimeVersion, "V8");
   assert.ok(files["backend/core/DeploymentConfig.gs"].includes(config.parentId));
   for (const [name, contents] of Object.entries(files)) {
-    assert.match(name, /^(appsscript\.json|front-end\/index\.html|backend\/[a-z]+\/\w+\.gs)$/);
+    assert.match(
+      name,
+      /^(?:appsscript\.json|front-end\/index\.html|backend\/(?:core|employee\/(?:controller|model|repository|service|validator))\/\w+\.gs)$/
+    );
     if (name !== "backend/core/DeploymentConfig.gs") assert.ok(!contents.includes(config.parentId));
+  }
+});
+
+test("Vercel uses the configured Apps Script URL in the static package only", () => {
+  const url = "https://script.google.com/macros/s/test-production/exec";
+  const value = resolveWebAppUrl({ VERCEL_ENV: "production", APPS_SCRIPT_URL: " " + url + "\n" });
+  assert.equal(value, url);
+  const service = webFiles(value)["services/employeeService.js"];
+  assert.ok(service.includes('apiBaseUrl: "' + url + '"'));
+  assert.ok(!backendFiles(config)["front-end/index.html"].includes(url));
+});
+
+test("reject missing or invalid production endpoints instead of publishing a disconnected form", () => {
+  for (const value of [undefined, "", "  "]) {
+    assert.throws(() => resolveWebAppUrl({ VERCEL_ENV: "production", APPS_SCRIPT_URL: value }),
+      /APPS_SCRIPT_URL/);
+  }
+  for (const url of ["https://script.google.com/macros/s/test/dev", "https://example.test/exec"]) {
+    assert.throws(() => webFiles(resolveWebAppUrl({ APPS_SCRIPT_URL: url })), /\/exec/);
   }
 });
