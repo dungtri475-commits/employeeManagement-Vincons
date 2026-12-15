@@ -38,7 +38,9 @@ test("package only the manifest, HTML and Apps Script layers", () => {
   assert.equal(JSON.parse(files["appsscript.json"]).runtimeVersion, "V8");
   assert.ok(files["backend/core/DeploymentConfig.gs"].includes(config.parentId));
   for (const [name, contents] of Object.entries(files)) {
-    assert.match(name, /^(appsscript\.json|front-end\/index\.html|backend\/[a-z]+\/\w+\.gs)$/);
+    assert.match(
+      name, 
+      /^(appsscript\.json|front-end\/index\.html|backend\/(?:controller|model|repository|server|validator))\/w+\.gs)$/);
     if (name !== "backend/core/DeploymentConfig.gs") assert.ok(!contents.includes(config.parentId));
   }
 });

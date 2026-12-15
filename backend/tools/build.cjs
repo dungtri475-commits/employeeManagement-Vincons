@@ -5,7 +5,14 @@ const root = path.resolve(__dirname, "../..");
 const frontend = path.join(root, "front-end");
 const apiFile = "front-end/api.local.json";
 const appDir = "dist/apps-script";
-const scriptFolders = ["controller", "core", "model", "repository", "service", "validator"];
+const scriptFolders = [
+  "core",
+  "employee/controller",   
+  "employee/model", 
+  "employee/repository", 
+  "employee/service", 
+  "employee/validator"
+  ];
 const read = file => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 
 // Cho phép build và kiểm thử trên máy chưa được cấp quyền triển khai.
