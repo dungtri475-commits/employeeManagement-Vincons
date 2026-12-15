@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const vm = require("node:vm");
-const { createRuntime, record } = require("./runtime.cjs");
+const { createRuntime, record, header } = require("./runtime.cjs");
 const { webFiles } = require("../tools/build.cjs");
 
 const target = "https://script.google.com/macros/s/offline-test/exec";
@@ -112,3 +112,17 @@ test("do not report success if the server confirms a different employee", async 
   });
   await assert.rejects(window.EmployeeApp.EmployeeService.saveEmployee(record), /Chưa xác nhận/);
 });
+
+for (const mode of ["rpc", "http"]) {
+  test(mode + " saves into B:F and shows a specific error on an unrecognized header", async () => {
+    const numbered = formRuntime(mode, [["", ...header]]);
+    await numbered.submit();
+    assert.equal(numbered.resets(), 1);
+    assert.deepEqual(numbered.state.rows[1], ["=ROW()-1", ...Object.values(record)]);
+    const malformed = formRuntime(mode, [["", "wrong"]]);
+    await malformed.submit();
+    assert.equal(malformed.resets(), 0);
+    assert.match(malformed.toasts[0], /tiêu đề.*Data/i);
+    assert.equal(malformed.state.rows.length, 1);
+  });
+}

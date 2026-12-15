@@ -25,6 +25,7 @@ Khi yêu cầu kiểm tra hợp lệ nhưng dữ liệu sai, phản hồi có `s
 | `BAD_REQUEST` | Kiểm tra định dạng, kích thước và action |
 | `VALIDATION_ERROR` | Hiển thị lỗi trong `error.fields` khi lưu qua HTTP |
 | `DUPLICATE_EMPLOYEE_ID` | Kiểm tra mã nhân viên đã tồn tại |
+| `INVALID_SHEET_HEADER` | Kiểm tra hàng tiêu đề của tab Data. Yêu cầu này dừng trước khi ghi |
 | `BUSY` | Chờ khóa được giải phóng rồi thử lại |
 | `SERVER_ERROR` | Kiểm tra cấu hình và lịch sử thực thi Apps Script trước khi gửi lại |
 

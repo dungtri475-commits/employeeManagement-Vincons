@@ -21,6 +21,16 @@
 
 Tra cứu trùng mã quét cột mã một lần, chi phí thời gian và bộ nhớ O(n) với n học viên. Chỉ đọc thêm dòng chi tiết khi tìm thấy mã khớp. Tìm kiếm và lọc đọc năm cột theo lô.
 
+## Bố cục tab Data
+
+| A | B | C | D | E | F |
+| --- | --- | --- | --- | --- | --- |
+| STT | Mã nhân viên | Họ tên | Số điện thoại | Môn học | Trung đoàn |
+
+A1 có thể để trống hoặc ghi STT hay Số thứ tự. Repository dùng `=ROW()-1` cho cột A của dòng mới, giữ nguyên công thức đã điền sẵn và chỉ so trùng mã ở cột B. STT không phải thuộc tính của Employee. Các bảng cũ có đủ năm tiêu đề đúng thứ tự ở A–E vẫn dùng A–E.
+
+Nếu năm tiêu đề sai thứ tự hoặc thiếu cột, ứng dụng dừng trước khi ghi và trả `INVALID_SHEET_HEADER`. Trên tab trống có ít nhất sáu cột, lần lưu đầu tạo hàng tiêu đề và dòng dữ liệu đầu tiên.
+
 ## Đóng gói
 
 Nguồn giao diện được dùng chung. Gói HTML Service nhúng script, CSS và tài nguyên route để có thể chạy trong Web App hoặc hộp thoại Sheets. Bản web tĩnh dùng các tệp riêng. Build sinh `backend/core/DeploymentConfig.gs` bên trong gói Apps Script từ cấu hình local.

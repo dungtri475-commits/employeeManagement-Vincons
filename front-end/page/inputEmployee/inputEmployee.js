@@ -381,12 +381,16 @@
           focusAfterSubmit = fields.employeeCode;
         } catch (error) {
           if (disposed) return;
-          if (error?.code === "DUPLICATE_EMPLOYEE_ID" || String(error?.message).includes("DUPLICATE_EMPLOYEE_ID")) {
+          // HTTP trả mã lỗi riêng. HTML Service chuyển mã lỗi qua thông báo.
+          const hasCode = code => error?.code === code || String(error?.message).includes(code + ":");
+          if (hasCode("DUPLICATE_EMPLOYEE_ID")) {
             setFieldError("employeeCode", "Mã nhân viên đã tồn tại.");
             focusAfterSubmit = fields.employeeCode;
           } else if (error?.code === "VALIDATION_ERROR" && error.fields) {
             focusAfterSubmit = displayServerErrors(error.fields);
-          } else if (error?.code === "BUSY") {
+          } else if (hasCode("INVALID_SHEET_HEADER")) {
+            showToast("Chưa lưu. Vui lòng kiểm tra tiêu đề các cột trong tab Data.", "error");
+          } else if (hasCode("BUSY")) {
             showToast("Hệ thống đang bận. Vui lòng thử lại.", "error");
           } else if (saveStarted) {
             showToast("Chưa xác nhận được kết quả lưu. Vui lòng kiểm tra trước khi gửi lại.", "error");

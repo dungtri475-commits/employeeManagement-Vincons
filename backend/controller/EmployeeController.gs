@@ -70,7 +70,9 @@ function employeeRequest_(action, publicForm = false) {
   } catch (error) {
     if (error instanceof EmployeeError) {
       // HTML Service chỉ chuyển thông báo lỗi cho withFailureHandler.
-      if (error.code === "DUPLICATE_EMPLOYEE_ID") throw new Error(error.code + ": " + error.message);
+      if (["DUPLICATE_EMPLOYEE_ID", "INVALID_SHEET_HEADER", "BUSY"].includes(error.code)) {
+        throw new Error(error.code + ": " + error.message);
+      }
       throw error;
     }
     throw new Error("Không thể truy cập dữ liệu học viên. Vui lòng kiểm tra cấu hình và quyền truy cập.");
