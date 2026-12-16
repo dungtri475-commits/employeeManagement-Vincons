@@ -20,7 +20,7 @@ function validateEmployee(data) {
 /**
  * Yêu cầu Service kiểm tra và lưu học viên rồi trả bản ghi đã chuẩn hóa cho giao diện.
  * @param {Object} data Dữ liệu học viên cần lưu.
- * @returns {Object} Năm trường của bản ghi vừa lưu.
+ * @returns {Object} Tám trường của bản ghi vừa lưu.
  */
 function saveEmployee(data) {
   return employeeRequest_(service => service.save(data), true);
@@ -32,7 +32,7 @@ function getAllEmployees() {
 }
 
 /**
- * Chuyển từ khóa đến Service để tìm trong cả năm trường của học viên.
+ * Chuyển từ khóa đến Service để tìm trong tám trường của học viên và mã lớp.
  * @param {string} keyword Từ khóa trống sẽ lấy toàn bộ danh sách.
  * @returns {Object[]} Các bản ghi có ít nhất một trường chứa từ khóa.
  */

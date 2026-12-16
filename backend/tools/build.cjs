@@ -5,12 +5,29 @@ const root = path.resolve(__dirname, "../..");
 const frontend = path.join(root, "front-end");
 const apiFile = "front-end/api.local.json";
 const appDir = "dist/apps-script";
-const scriptFolders = ["controller", "core", "model", "repository", "service", "validator"];
+const scriptFolders = [
+  "core",
+  "employee/controller",   
+  "employee/model", 
+  "employee/repository", 
+  "employee/service", 
+  "employee/validator"
+  ];
 const read = file => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 
 // Cho phép build và kiểm thử trên máy chưa được cấp quyền triển khai.
 function localSettings(file) {
   return fs.existsSync(path.join(root, file)) ? JSON.parse(read(file)) : {};
+}
+
+// Web tĩnh nhận URL công khai khi build. Bản Production cần cấu hình riêng trên Vercel.
+function resolveWebAppUrl(env = process.env) {
+  const url = env.APPS_SCRIPT_URL?.trim();
+  if (url) return url;
+  if (env.VERCEL_ENV === "production") {
+    throw new Error("Thiếu APPS_SCRIPT_URL trên Vercel Production. Cần URL Web App kết thúc bằng /exec.");
+  }
+  return localSettings(apiFile).webAppUrl;
 }
 
 function deploymentConfig(requireTarget = false) {
@@ -106,16 +123,33 @@ function writeFiles(folder, files) {
     }
   }
   fs.mkdirSync(target, { recursive: true });
+
+  // Chỉ nhận diện tệp .gs cũ nếu gói mới có đúng tệp thay thế dưới backend/employee/.
+  const previousFiles = [];
   for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
-    const name = path.relative(target, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
-    if (entry.isSymbolicLink() || (!entry.isDirectory() && !Object.hasOwn(files, name))) {
-      throw new Error("Kiểm tra tệp ngoài gói build trong " + folder + "/" + name);
+    const file = path.join(entry.parentPath, entry.name);
+    const name = path.relative(target, file).split(path.sep).join("/");
+    if (entry.isSymbolicLink()) throw new Error("Liên kết trong gói build " + folder + "/" + name);
+    if (entry.isDirectory() || (entry.isFile() && Object.hasOwn(files, name))) continue;
+
+    const replacement = name.replace(/^backend\//, "backend/employee/");
+    if (folder === appDir && entry.isFile() && name.endsWith(".gs") &&
+        replacement !== name && Object.hasOwn(files, replacement)) {
+      previousFiles.push(file);
+      continue;
     }
+    throw new Error("Kiểm tra tệp ngoài gói build trong " + folder + "/" + name);
   }
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(target, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content);
+  }
+
+  // Chỉ dọn bản cũ sau khi đã kiểm tra toàn bộ đích và ghi xong gói mới.
+  for (const file of previousFiles) fs.unlinkSync(file);
+  for (const dir of new Set(previousFiles.map(file => path.dirname(file)))) {
+    if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
   }
   console.log(folder + " (" + Object.keys(files).length + " tệp)");
 }
@@ -123,7 +157,7 @@ function writeFiles(folder, files) {
 function run(command) {
   if (!["build", "web", "backend", "prepare"].includes(command)) throw new Error("Lệnh build sai.");
   if (command === "build" || command === "web") {
-    const { webAppUrl } = localSettings(apiFile);
+    const webAppUrl = resolveWebAppUrl();
     writeFiles("dist/web", webFiles(webAppUrl));
     if (!webAppUrl) console.warn("Chưa cấu hình webAppUrl. Bản web chỉ dùng để kiểm thử giao diện.");
   }
@@ -135,4 +169,4 @@ function run(command) {
 }
 
 if (require.main === module) run(process.argv[2]);
-module.exports = { webFiles, buildFrontend, backendFiles, deploymentConfig };
+module.exports = { webFiles, buildFrontend, backendFiles, deploymentConfig, resolveWebAppUrl };

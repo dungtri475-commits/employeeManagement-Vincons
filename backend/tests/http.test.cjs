@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createRuntime, record } = require("./runtime.cjs");
+const { createRuntime, record, header, storedRow, assertSavedRow } = require("./runtime.cjs");
 
 test("validate both a single field and the entire payload without accessing the spreadsheet", () => {
   const { post, state } = createRuntime();
@@ -15,7 +15,7 @@ test("missing fields are reported individually, with no writes", () => {
   const { post, state } = createRuntime();
   const { error } = post("saveEmployee", {});
   assert.equal(error.code, "VALIDATION_ERROR");
-  assert.deepEqual(Object.keys(error.fields), Object.keys(record));
+  assert.deepEqual(Object.keys(error.fields).sort(), Object.keys(record).sort());
   assert.deepEqual(state.events, []);
 });
 
@@ -45,6 +45,7 @@ test("lock contention never adds a second row", () => {
   assert.deepEqual(state.events, ["try"]);
   state.busy = false;
   assert.deepEqual(post("saveEmployee", record), { success: true, data: record });
+  assertSavedRow(state.rows[1]);
   assert.equal(post("saveEmployee", record).error.code, "DUPLICATE_EMPLOYEE_ID");
   assert.equal(state.rows.length, 2);
 });
@@ -57,4 +58,28 @@ test("mask storage failures and still release the lock", () => {
   assert.doesNotMatch(JSON.stringify(response), /internal storage error/);
   assert.equal(state.events.at(-1), "unlock");
   assert.equal(state.rows.length, 1);
+});
+
+test("HTTP duplicate is independent of the class code and keeps the original row intact", () => {
+  const previous = storedRow.slice();
+  previous[5] = "CG:COPPHA.03.01";
+  const { post, state } = createRuntime([header, previous]);
+  const response = post("saveEmployee", record);
+  assert.equal(response.success, false);
+  assert.equal(response.error.code, "DUPLICATE_EMPLOYEE_ID");
+  assert.equal(response.error.message, "Học viên đã tồn tại.");
+  assert.deepEqual(state.rows, [header, previous]);
+  assert.deepEqual(state.events, ["try", "open", "unlock"]);
+});
+
+test("require the three new fields and reject forged dropdown values", () => {
+  for (const field of ["trainingCourse", "classNumber", "skillLevel", "regiment", "subject"]) {
+    const { post, state } = createRuntime();
+    const data = { ...record, [field]: "invalid" };
+    assert.equal(post("validateEmployeeField", { field, value: data[field] }).data.valid, false);
+    assert.ok(post("saveEmployee", data).error.fields[field]);
+    delete data[field];
+    assert.ok(post("saveEmployee", data).error.fields[field]);
+    assert.deepEqual(state.events, []);
+  }
 });

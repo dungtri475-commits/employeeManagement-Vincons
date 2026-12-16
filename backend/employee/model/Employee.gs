@@ -1,18 +1,27 @@
-// Thứ tự năm trường cũng là thứ tự các cột từ A đến E trong Data.
+// Các trường của biểu mẫu. Thứ tự cột trong Data do toRow() và Repository xác định.
 const EMPLOYEE_FIELDS_ = Object.freeze([
+  "regiment",
   "employeeId",
   "fullName",
-  "phoneNumber",
   "subject",
-  "regiment",
+  "trainingCourse",
+  "classNumber",
+  "skillLevel",
+  "phoneNumber",
 ]);
+
+const EMPLOYEE_CLASS_PREFIX_ = "CG";
+const EMPLOYEE_REGIMENTS_ = Object.freeze(["04", "08"]);
+const EMPLOYEE_SUBJECTS_ = Object.freeze(["COPPHA", "COTTHEP", "XAY", "SONBA"]);
+const EMPLOYEE_SKILL_LEVELS_ = Object.freeze(["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1"]);
+const EMPLOYEE_DIGITS_ = /^[0-9]+$/;
 
 // WeakMap giữ dữ liệu riêng của từng đối tượng, chỉ các phương thức bên dưới đọc trực tiếp.
 const employeeData_ = new WeakMap();
 
 /** Đánh dấu lỗi nghiệp vụ có thông báo mà Controller có thể trả cho người dùng. */
 class EmployeeError extends Error {
-  /** Gắn mã lỗi và lỗi từng ô vào ngoại lệ, tách biệt với năm thuộc tính của Employee. */
+  /** Gắn mã lỗi và thông báo cho từng ô nhập vào ngoại lệ nghiệp vụ. */
   constructor(message, code, fields) {
     super(message);
     this.code = code;
@@ -20,7 +29,7 @@ class EmployeeError extends Error {
   }
 }
 
-/** Biểu diễn một học viên bằng năm trường văn bản dùng chung cho biểu mẫu và Sheets. */
+/** Biểu diễn học viên bằng tám trường văn bản bất biến. */
 class Employee {
   /**
    * Sao chép các trường được phép và thay giá trị thiếu hoặc sai kiểu bằng chuỗi rỗng.
@@ -32,7 +41,7 @@ class Employee {
     for (const key of EMPLOYEE_FIELDS_) {
       fields[key] = typeof data[key] === "string" ? data[key] : "";
     }
-    employeeData_.set(this, fields);
+    employeeData_.set(this, Object.freeze(fields));
     Object.freeze(this);
   }
 
@@ -61,17 +70,44 @@ class Employee {
     return employeeData_.get(this).regiment;
   }
 
-  /**
-   * Chuyển học viên thành một dòng theo thứ tự cột đã khai báo trong EMPLOYEE_FIELDS_.
-   * @returns {string[]} Mảng mới để Repository ghi vào các cột A đến E.
-   */
+  /** Trả khóa đào tạo dưới dạng chuỗi để giữ nguyên các số 0 ở đầu. */
+  getTrainingCourse() {
+    return employeeData_.get(this).trainingCourse;
+  }
+
+  /** Trả số lớp theo đúng chuỗi chữ số đã nhập. */
+  getClassNumber() {
+    return employeeData_.get(this).classNumber;
+  }
+
+  /** Trả bậc nghề hiện tại của học viên. */
+  getSkillLevel() {
+    return employeeData_.get(this).skillLevel;
+  }
+
+  /** Ghép mã lớp khi có đủ môn học, khóa đào tạo và lớp. */
+  getClassCode() {
+    const subject = this.getSubject();
+    const trainingCourse = this.getTrainingCourse();
+    const classNumber = this.getClassNumber();
+    if (!subject || !trainingCourse || !classNumber) return "";
+    return [EMPLOYEE_CLASS_PREFIX_, subject, trainingCourse, classNumber].join(".");
+  }
+
+  /** Trả sáu giá trị C:H. Repository bổ sung thời gian và STT ở A:B. */
   toRow() {
-    const fields = employeeData_.get(this);
-    return EMPLOYEE_FIELDS_.map(key => fields[key]);
+    return [
+      this.getRegiment(),
+      this.getEmployeeId(),
+      this.getFullName(),
+      this.getClassCode(),
+      this.getSkillLevel(),
+      this.getPhoneNumber(),
+    ];
   }
 
   /**
-   * Tạo bản sao năm trường để kiểm tra hoặc gửi về giao diện.
+   * Tạo bản sao tám trường để kiểm tra hoặc gửi về giao diện.
    * Thay đổi bản sao không ảnh hưởng đến dữ liệu bên trong Employee.
    * @returns {Object} Đối tượng thuần có thể chuyển thành JSON.
    */

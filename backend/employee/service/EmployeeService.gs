@@ -15,7 +15,7 @@ class EmployeeService {
    * @param {string} field Tên ô nhập cần kiểm tra.
    * @param {string} value Nội dung hiện tại của ô nhập.
    * @returns {Object} Kết quả kiểm tra một trường, không truy cập Sheets.
-   * @throws {EmployeeError} Khi tên trường nằm ngoài năm trường cho phép.
+   * @throws {EmployeeError} Khi tên trường nằm ngoài tám trường cho phép.
    */
   validateField(field, value) {
     const key = field === "employeeCode" ? "employeeId" : field;
@@ -37,13 +37,14 @@ class EmployeeService {
   }
 
   /**
-   * Kiểm tra lại toàn bộ học viên trước khi lấy khóa. Giữ khóa từ lúc kiểm tra
+   * Ghi nhận thời điểm nhận yêu cầu và kiểm tra học viên trước khi lấy khóa. Giữ khóa từ lúc kiểm tra
    * trùng mã đến khi ghi xong để hai yêu cầu đồng thời không cùng thêm một mã.
    * @param {Object} employeeData Dữ liệu nhận từ Controller.
    * @returns {Employee} Học viên vừa được lưu.
    * @throws {EmployeeError} Khi dữ liệu sai, hết thời gian chờ khóa hoặc mã đã tồn tại.
    */
   save(employeeData) {
+    const submittedAt = new Date();
     const employee = new Employee(this.normalize(employeeData));
     this.validator.validate(employee);
 
@@ -53,9 +54,9 @@ class EmployeeService {
     }
     try {
       if (this.checkDuplicate(employee)) {
-        throw new EmployeeError("Mã nhân viên đã tồn tại.", "DUPLICATE_EMPLOYEE_ID");
+        throw new EmployeeError("Học viên đã tồn tại.", "DUPLICATE_EMPLOYEE_ID");
       }
-      this.repository.append(employee);
+      this.repository.append(employee, submittedAt);
       return employee;
     } finally {
       lock.releaseLock();
@@ -63,7 +64,7 @@ class EmployeeService {
   }
 
   /**
-   * Chọn đúng năm trường của Employee, chuẩn hóa văn bản và định dạng số điện thoại.
+   * Chọn đúng tám trường của Employee, chuẩn hóa văn bản và định dạng số điện thoại.
    * @param {Object} employeeData Dữ liệu gốc từ biểu mẫu.
    * @returns {Object} Bản dữ liệu mới để tạo Employee hoặc kiểm tra riêng từng trường.
    */
@@ -75,13 +76,18 @@ class EmployeeService {
     const id = employeeData.employeeId === undefined
       ? employeeData.employeeCode : employeeData.employeeId;
     const phone = employeeText_(employeeData.phoneNumber);
+    // Kiểm tra nguyên văn các lựa chọn và chuỗi chữ số, kể cả khoảng trắng thừa.
+    const raw = key => typeof employeeData[key] === "string" ? employeeData[key] : "";
     return {
+      regiment: raw("regiment"),
       employeeId: employeeText_(id),
       fullName: employeeText_(employeeData.fullName),
+      subject: raw("subject"),
+      trainingCourse: raw("trainingCourse"),
+      classNumber: raw("classNumber"),
+      skillLevel: raw("skillLevel"),
       // Giữ nguyên số có dấu phân cách sai vị trí để Validator phát hiện lỗi.
       phoneNumber: /^\+?\d+(?:[ .-]\d+)*$/.test(phone) ? phone.replace(/[ .-]/g, "") : phone,
-      subject: employeeText_(employeeData.subject),
-      regiment: employeeText_(employeeData.regiment),
     };
   }
 
@@ -91,7 +97,7 @@ class EmployeeService {
   }
 
   /**
-   * Tìm chuỗi con trong năm trường, bỏ qua khác biệt chữ hoa và chữ thường.
+   * Tìm chuỗi con trong tám trường và mã lớp, bỏ qua khác biệt chữ hoa và chữ thường.
    * @param {string} keyword Từ khóa cần tìm sau khi chuẩn hóa khoảng trắng.
    * @returns {Employee[]} Các học viên phù hợp hoặc toàn bộ danh sách nếu từ khóa trống.
    */
@@ -102,9 +108,10 @@ class EmployeeService {
     const key = employeeKey_(keyword);
     const employees = this.getAll();
     if (!key) return employees;
-    return employees.filter(employee =>
-      employee.toRow().some(value => employeeKey_(value).includes(key))
-    );
+    return employees.filter(employee => {
+      const values = [...Object.values(employee.toJSON()), employee.getClassCode()];
+      return values.some(value => employeeKey_(value).includes(key));
+    });
   }
 
   /**
@@ -141,6 +148,6 @@ class EmployeeService {
    * @returns {boolean} true nếu Data đã có mã này.
    */
   checkDuplicate(employee) {
-    return this.repository.findByEmployeeId(employee.getEmployeeId()) !== null;
+    return this.repository.existsByEmployeeId(employee.getEmployeeId());
   }
 }

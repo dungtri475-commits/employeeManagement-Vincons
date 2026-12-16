@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const vm = require("node:vm");
-const { createRuntime, record, header } = require("./runtime.cjs");
+const { createRuntime, record, header, storedRow, assertSavedRow } = require("./runtime.cjs");
 const { webFiles } = require("../tools/build.cjs");
 
 const target = "https://script.google.com/macros/s/offline-test/exec";
@@ -51,8 +51,16 @@ function formRuntime(mode, initial) {
     addEventListener(name, handler) { if (name === "submit") submit = handler; },
     removeEventListener() {},
   });
-  const fields = Object.fromEntries(Object.entries(record)
-    .map(([k, v]) => [k === "employeeId" ? "employeeCode" : k, element(v)]));
+  // Lấy đúng loại phần tử và tên ô nhập từ mẫu HTML mà Router sử dụng.
+  const template = files["page/inputEmployee/inputEmployee.html"];
+  const fieldNames = { employeeCode: "employeeId", trainingClass: "classNumber" };
+  const fields = {};
+  for (const [, tag, id] of template.matchAll(/<(input|select)\b[^>]*\bid="([^"]+)"/g)) {
+    const key = fieldNames[id] || id;
+    assert.ok(Object.hasOwn(record, key), "Unexpected form field " + id);
+    fields[id] = { ...element(record[key]), tagName: tag.toUpperCase() };
+  }
+  assert.equal(Object.keys(fields).length, 8);
   const form = {
     ...element(), reset() { resets++; },
     querySelector(selector) {
@@ -84,17 +92,54 @@ for (const mode of ["rpc", "http", "local"]) {
     assert.equal(form.resets(), 1);
     assert.match(form.toasts[0], /thành công/);
     assert.equal(form.state.rows.length, 2);
+    assertSavedRow(form.state.rows[1]);
     await form.submit();
-    assert.match(form.errors.employeeCode.textContent, /đã tồn tại/);
+    assert.equal(form.errors.employeeCode.textContent, "Học viên đã tồn tại.");
     assert.equal(form.resets(), 1);
     assert.equal(form.state.rows.length, 2);
+  });
+
+  test(mode + " shows the duplicate on the employee code even for an old subject in F", async () => {
+    const previous = storedRow.slice();
+    previous[5] = "XÂY";
+    const form = formRuntime(mode, [header, previous]);
+    await form.submit();
+    assert.equal(form.errors.employeeCode.textContent, "Học viên đã tồn tại.");
+    assert.equal(form.fields.employeeCode.value, record.employeeId);
+    assert.equal(form.fields.phoneNumber.value, record.phoneNumber);
+    assert.equal(form.resets(), 0);
+    assert.deepEqual(form.toasts, []);
+    assert.deepEqual(form.state.rows, [header, previous]);
+    assert.deepEqual(form.state.events, ["try", "open", "unlock"]);
+  });
+
+  test(mode + " validates course, class and skill level before sending", async () => {
+    const form = formRuntime(mode);
+    form.fields.trainingCourse.value = "1A";
+    form.fields.trainingClass.value = "-2";
+    form.fields.skillLevel.value = "";
+    await form.submit();
+    const expected = "Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số";
+    assert.equal(form.errors.trainingCourse.textContent, expected);
+    assert.equal(form.errors.trainingClass.textContent, expected);
+    assert.match(form.errors.skillLevel.textContent, /chọn bậc nghề/);
+    assert.equal(form.resets(), 0);
+    assert.deepEqual(form.state.events, []);
+  });
+
+  test(mode + " reports an incorrect header without resetting the form", async () => {
+    const form = formRuntime(mode, [header.toReversed()]);
+    await form.submit();
+    assert.equal(form.resets(), 0);
+    assert.match(form.toasts[0], /tiêu đề.*Data/i);
+    assert.equal(form.state.rows.length, 1);
   });
 
   test(mode + " keeps input after validation and storage errors", async () => {
     const form = formRuntime(mode);
     form.fields.phoneNumber.value = "12";
     await form.submit();
-    assert.match(form.errors.phoneNumber.textContent, /không hợp lệ/);
+    assert.match(form.errors.phoneNumber.textContent, /đúng 10 chữ số/);
     assert.deepEqual(form.state.events, []);
     form.fields.phoneNumber.value = record.phoneNumber;
     form.state.writeError = true;
@@ -108,21 +153,17 @@ for (const mode of ["rpc", "http", "local"]) {
 test("do not report success if the server confirms a different employee", async () => {
   const { window } = formRuntime("http");
   window.fetch = async () => ({
-    ok: true, json: async () => ({ success: true, data: { ...record, employeeId: "Other" } }),
+    ok: true, json: async () => ({ success: true, data: { ...record, employeeId: "99999" } }),
   });
   await assert.rejects(window.EmployeeApp.EmployeeService.saveEmployee(record), /Chưa xác nhận/);
 });
 
-for (const mode of ["rpc", "http"]) {
-  test(mode + " saves into B:F and shows a specific error on an unrecognized header", async () => {
-    const numbered = formRuntime(mode, [["", ...header]]);
-    await numbered.submit();
-    assert.equal(numbered.resets(), 1);
-    assert.deepEqual(numbered.state.rows[1], ["=ROW()-1", ...Object.values(record)]);
-    const malformed = formRuntime(mode, [["", "wrong"]]);
-    await malformed.submit();
-    assert.equal(malformed.resets(), 0);
-    assert.match(malformed.toasts[0], /tiêu đề.*Data/i);
-    assert.equal(malformed.state.rows.length, 1);
+test("do not report success when the server returns an incomplete record", async () => {
+  const { window } = formRuntime("http");
+  const incomplete = { ...record };
+  delete incomplete.classNumber;
+  window.fetch = async () => ({
+    ok: true, json: async () => ({ success: true, data: incomplete }),
   });
-}
+  await assert.rejects(window.EmployeeApp.EmployeeService.saveEmployee(record), /Chưa xác nhận/);
+});
