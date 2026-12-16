@@ -14,11 +14,19 @@
 
   function toRecord(payload) {
     return {
-      employeeId: payload.employeeId === undefined ? payload.employeeCode : payload.employeeId,
-      fullName: payload.fullName,
-      phoneNumber: payload.phoneNumber,
-      subject: payload.subject,
       regiment: payload.regiment,
+
+      employeeId:
+        payload.employeeId === undefined
+          ? payload.employeeCode
+          : payload.employeeId,
+
+      fullName: payload.fullName,
+      subject: payload.subject,
+      trainingCourse: payload.trainingCourse,
+      classNumber: payload.classNumber,
+      skillLevel: payload.skillLevel,
+      phoneNumber: payload.phoneNumber,    
     };
   }
 
@@ -84,7 +92,7 @@
     return validate("validateEmployee", record, runner => runner.validateEmployee(record));
   }
 
-  /** Chỉ xác nhận lưu khi server trả về đúng mã và đủ năm trường của bản ghi. */
+  /** Chỉ xác nhận lưu khi server trả về đúng mã và đủ tám trường của bản ghi. */
   async function saveEmployee(payload) {
     const record = toRecord(payload);
     const embedded = hasAppsScriptRuntime();

@@ -5,140 +5,215 @@
   window.EmployeeApp.Pages = window.EmployeeApp.Pages || {};
 
   const FIELD_LABELS = {
+    regiment: "trung đoàn",
     employeeCode: "mã nhân viên",
     fullName: "họ và tên",
-    phoneNumber: "số điện thoại",
     subject: "môn học",
-    regiment: "trung đoàn",
+    trainingCourse: "khoá đào tạo",
+    trainingClass: "lớp",
+    skillLevel: "bậc nghề",
+    phoneNumber: "số điện thoại",
   };
 
+  const FIELD_OPTIONS = {
+    regiment: [
+      "04", 
+      "08",
+    ],
+
+    subject: [
+      "COPPHA",
+      "COTTHEP",
+      "XAY",
+      "SONBA",
+    ],
+
+    skillLevel: [
+      "Phụ trợ",
+      "Bậc 3",
+      "Bậc 2",
+      "Bậc 1",
+    ],
+  };
+
+  const DIGIT_ERROR = "Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số";
+
   function serverField(name) {
-    return name === "employeeCode" ? "employeeId" : name;
+    const mapping = {
+      employeeCode: "employeeId",
+      trainingClass: "classNumber",
+    };
+    return mapping[name] || name;
   }
 
+  // hàm chuẩn hoá chuõi
   function normalizeText(value) {
     return value.normalize("NFC").trim().replace(/\s+/g, " ");
   }
 
-  function getFieldError(name, raw) {
-    const value = normalizeText(raw);
-    if (!value) return "Vui lòng nhập " + FIELD_LABELS[name] + ".";
-    if (name === "phoneNumber") {
-      const valid = /^\+?\d+(?:[ .-]\d+)*$/.test(value) &&
-        /^(?:0|\+84)\d{9,10}$/.test(value.replace(/[ .-]/g, ""));
-      return valid ? "" : "Số điện thoại không hợp lệ. Ví dụ 0912345678.";
-    }
-    if (value.startsWith("=") || /[\p{Cc}\p{Cf}]/u.test(value)) {
-      return "Trường này chứa ký tự không hợp lệ.";
-    }
-    if (name === "employeeCode") {
-      if (Array.from(value).length < 2) return "Mã nhân viên cần tối thiểu 2 ký tự.";
-      return /^[\p{L}\p{N}][\p{L}\p{M}\p{N}._/-]*$/u.test(value)
-        ? "" : "Mã phải bắt đầu bằng chữ hoặc số. Chỉ dùng thêm các dấu . _ - /";
-    }
-    if (name === "fullName") {
-      if (Array.from(value).length < 2) return "Họ và tên cần tối thiểu 2 ký tự.";
-      return /^\p{L}[\p{L}\p{M}]*(?:[ '’.-]\p{L}[\p{L}\p{M}]*)*$/u.test(value)
-        ? "" : "Họ và tên chỉ gồm chữ, khoảng trắng, dấu chấm, gạch nối hoặc dấu nháy đơn.";
-    }
-    return /[\p{L}\p{N}]/u.test(value) ? "" : "Vui lòng nhập ít nhất một chữ cái hoặc chữ số.";
+  // Kiểm tra chữ cái có dấu và không dấu
+  function isAllowedLetter(character) {
+    const letter = character.normalize("NFD")[0].toLowerCase();
+    return (letter >= "a" && letter <= "z") || letter === "đ";
   }
 
-  const FALLBACK_TEMPLATE = `
-<section class="input-employee-card" aria-labelledby="page-banner-title">
-  <header class="input-employee-banner">
-    <h1 id="page-banner-title" class="input-employee-banner__title">
-      QUẢN LÝ HỌC VIÊN
-    </h1>
-  </header>
+  // Hàm kiểm tra các trường lỗi của dữ liệu đầu vào
+  function getFieldError(name, raw) {
 
-  <h2 class="input-employee-heading">Nhập thông tin</h2>
+    const label = FIELD_LABELS[name] ?? name;
+    const required = "Vui lòng nhập " + label + ".";
 
-  <form id="input-employee-form" class="input-employee-form" novalidate>
-    <div class="form-group" data-field="employeeCode">
-      <label class="form-label" for="employeeCode">Mã nhân viên</label>
-      <input
-        id="employeeCode"
-        name="employeeCode"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="off"
-        required
-      />
-      <p class="form-error" id="employeeCode-error" role="alert"></p>
-    </div>
+    // gắn kiểu đầu vào có thể là string có thể là number 
+    const input = 
+            typeof raw === "string" || 
+            typeof raw === "number"
+            ? String(raw)
+            : "";       
 
-    <div class="form-group" data-field="fullName">
-      <label class="form-label" for="fullName">Họ và tên</label>
-      <input
-        id="fullName"
-        name="fullName"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="name"
-        required
-      />
-      <p class="form-error" id="fullName-error" role="alert"></p>
-    </div>
+    // kiểm tra khoá đào tạo (trainingCourse) và lớp (trainingClass) trước khi chuẩn hoá
+    if (name === "trainingCourse" || name === "trainingClass") {
+      if (input === "") {
+        return required;
+      }
+      // kiem tra du lieu so nhap vao, kiem tra tung ki tu
+      for (const character of input) {
+        if (character < "0" || character > "9") {
+        return DIGIT_ERROR;
+        }  
+      }
+      return "";
+    }
 
-    <div class="form-group" data-field="phoneNumber">
-      <label class="form-label" for="phoneNumber">Số điện thoại</label>
-      <input
-        id="phoneNumber"
-        name="phoneNumber"
-        type="tel"
-        inputmode="tel"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="tel"
-        required
-      />
-      <p class="form-error" id="phoneNumber-error" role="alert"></p>
-    </div>
+    // Kiểm tra giá trị thuộc danh sách cho phép, neu nhập giá trị không đúng trường dữ liệu không tương ứng -> báo lỗi cho người dùng
+    if (Object.hasOwn(FIELD_OPTIONS, name)) {
+      if (raw == null || raw === "") {
+        return "Vui lòng chọn " + label + ".";
+      }
 
-    <div class="form-group" data-field="subject">
-      <label class="form-label" for="subject">Môn học</label>
-      <input
-        id="subject"
-        name="subject"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="off"
-        required
-      />
-      <p class="form-error" id="subject-error" role="alert"></p>
-    </div>
+      if (!FIELD_OPTIONS[name].includes(raw)) {
+        return "Dữ liệu lựa chọn không hợp lệ. ";
+      }
+      return "";
+    }
 
-    <div class="form-group" data-field="regiment">
-      <label class="form-label" for="regiment">Trung đoàn</label>
-      <input
-        id="regiment"
-        name="regiment"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="off"
-        required
-      />
-      <p class="form-error" id="regiment-error" role="alert"></p>
-    </div>
+    // kiểm tra dữ liệu rỗng
+    if (input === "") {
+      return required;
+    }
 
-    <div class="form-actions">
-      <button type="button" id="btn-reset" class="btn btn-secondary">
-        Làm mới
-      </button>
-      <button type="submit" id="btn-submit" class="btn btn-primary">
-        <span class="btn__spinner" aria-hidden="true"></span>
-        <span class="btn__label">Lưu dữ liệu</span>
-      </button>
-    </div>
-  </form>
-</section>
-`.trim();
+    /**
+     * kiểm tra số điện thoại
+     * 
+     * số điện thoại phải bắt đầu từ số 0
+     * không được chứa khaảng trắng
+     * bắt buộc phải đủ 10 chữ số 
+     * 
+     */
+    if (name === "phoneNumber") {
+     
+      // kiểm tra độ dài
+      if (input.length !== 10) {
+        return " Số điện thoại phải có đúng 10 chữ số. ";
+      }
 
+      // kiểm tra ký tự đầu tiên
+      if (input[0] !== "0") {
+        return "Số điện thoại phải bắt đầu bằng số 0. "
+      }
+
+      // kiểm tra 9 kí tự còn lại
+      for (let i = 1; i < input.length; i++) {
+        if (input[i] < "0" || input[i] > "9") {
+          return "Số điện thoại chỉ được chứa chữ số, không được chứa khoảng trắng, chữ cái, hoặc các ký tự đặc biệt. ";
+        }
+      }
+      // dữ liệu hợp lệ
+      return "";
+    }
+
+    /** 
+     * Kiểm tra mã học viên
+     * 
+     * chỉ cho phép ký tự chữ số
+     * không giới hạn độ dài của id
+     * tối thiểu phải là 2 ký tự chữ số
+     * không cho phép các ký tự dặc biệt và ký tự chữ cái
+    */
+    if (name === "employeeCode") {
+     
+      // kiểm tra độ dài tối thiểu
+      if (input.length < 2) {
+        return "Mã nhân viên phải có ít nhất 2 ký tự trở lên. ";
+      }
+
+      // kiểm tra từng ký tự
+      for (let i = 0; i < input.length; i++) {
+        if (input[i] < "0" || input[i] > "9") {
+          return "Mã nhân viên chỉ được chứa chữ số, không được chứa khoảng trắng, chữ cái, hoặc các ký tự đặc biệt. ";
+        }
+      }
+      // dữ liệu hợp lệ
+      return "";
+    }
+
+    /**
+     * Kiểm tra họ và tên
+     * chỉ cho phép ký tự chữ cái và khoảng trắng
+     * không cho phép các ký tự đặt biệt và chữ số
+    */
+    if (name === "fullName") {
+     const fullName = input.normalize("NFC");
+
+     // kiểm tra độ dài. Tối thiểu là 2
+     if (fullName.length < 2) {
+      return "Họ và tên cần tối thiểu 2 ký tự. Vui lòng nhập lại"
+     }
+
+     // Kiểm tra khoảng trắng đầu và cuối
+     if (fullName.startsWith(" ") || fullName.endsWith(" ")) {
+      return "Họ tên không được chứa khoảng trắng đầu và cuối. ";
+     }
+
+     //kiểm tra từng ký tự cho phép chứ cái có dấu
+     for (const character of fullName) {
+      // cho phép khoảng trắng
+      if (character === " "){
+        continue;
+      }
+
+      if (!isAllowedLetter(character)) {
+        return "Họ tên không được chúa ký tự chữ số và ký tự đặc biệt. ";
+      }
+     }
+     // dữ liệu hợp lệ
+     return "";
+  }
+
+  // chuan hoa cac truong du lieu còn lại
+  const value = normalizeText(input);
+
+  if (!value) {
+    return required;
+  }
+
+  // Kiểm tra ký tự không hợp lệ
+  if (value.startsWith("=") || /[\p{Cc}\p{Cf}]/u.test(input)) {
+    return "Trường này chứa ký tự không hợp lệ.";
+  }
+
+
+  // kiểm tra mặc định các trường dữ liệu 
+  for (const character of value) {
+
+    // kiem tra chu so
+    if ((character >= "0" && character <= "9") || isAllowedLetter(character)) {
+      return ""
+    }
+  }
+  return "Vui lòng nhập ít nhất một chữ cái hoặc một chữ số"
+}
+
+ 
   function showToast(message, type) {
     const container = document.getElementById("toast-container");
     if (!container) return;
@@ -174,23 +249,20 @@
   const InputEmployeePage = {
     cleanupFns: [],
 
-    getFallbackTemplate: function () {
-      return FALLBACK_TEMPLATE;
-    },
-
     init: function (root) {
       this.destroy();
 
       const form = root.querySelector("#input-employee-form");
       if (!form) return;
 
-      const fields = {
-        employeeCode: root.querySelector("#employeeCode"),
-        fullName: root.querySelector("#fullName"),
-        phoneNumber: root.querySelector("#phoneNumber"),
-        subject: root.querySelector("#subject"),
-        regiment: root.querySelector("#regiment"),
-      };
+      // Đăng kí các trường dữ liệu theo danh sách FIELDS_LABELS
+      const fields = Object.fromEntries(
+        Object.keys(FIELD_LABELS).map(name => [
+          name,
+          root.querySelector("#" + name),
+        ])
+      );
+        
       const resetBtn = root.querySelector("#btn-reset");
       const submitBtn = root.querySelector("#btn-submit");
       const submitLabel = submitBtn ? submitBtn.querySelector(".btn__label") : null;
@@ -321,7 +393,11 @@
 
       Object.keys(fields).forEach(name => {
         const input = fields[name];
-        addListener(input, "input", event => {
+
+        // xác định sự kiện theo loại phần tử HTML
+        const eventName = input.tagName === "SELECT" ? "change" : "input";
+
+        addListener(input, eventName, event => {
           cancelCheck(name);
           verified.delete(name);
           if (event.isComposing || !validateField(name)) return;
@@ -329,6 +405,7 @@
           check.timer = window.setTimeout(() => checkField(name, check), 400);
           pending.set(name, check);
         });
+
         addListener(input, "blur", () => {
           const check = pending.get(name);
           if (check && check.timer !== null) {
@@ -353,10 +430,22 @@
         cancelChecks();
         if (!validateAll()) return;
 
+        // Khởi tạo dữ liệu gửi dến Backend
         const payload = {};
+
         for (const name of Object.keys(fields)) {
-          payload[serverField(name)] = normalizeText(fields[name].value);
+         const raw = fields[name].value;
+
+         // Giữ nguyên dữ liệu số và dữ liệu lựa chọn
+         const preServeRaw = 
+            name === "trainingCourse" ||
+            name === "trainingClass" ||
+            Object.hasOwn(FIELD_OPTIONS, name);
+
+         payload[serverField(name)] = preServeRaw ? raw : normalizeText(raw);   
         }
+
+        // Chuẩn hoá số điện thoại
         payload.phoneNumber = payload.phoneNumber.replace(/[ .-]/g, "");
 
         let focusAfterSubmit;
@@ -384,7 +473,7 @@
           // HTTP trả mã lỗi riêng. HTML Service chuyển mã lỗi qua thông báo.
           const hasCode = code => error?.code === code || String(error?.message).includes(code + ":");
           if (hasCode("DUPLICATE_EMPLOYEE_ID")) {
-            setFieldError("employeeCode", "Mã nhân viên đã tồn tại.");
+            setFieldError("employeeCode", "Học viên đã tồn tại.");
             focusAfterSubmit = fields.employeeCode;
           } else if (error?.code === "VALIDATION_ERROR" && error.fields) {
             focusAfterSubmit = displayServerErrors(error.fields);
