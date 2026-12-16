@@ -1,16 +1,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createRuntime, record, header } = require("./runtime.cjs");
+const vm = require("node:vm");
+const { createRuntime, record, header, storedRow, assertSavedRow } = require("./runtime.cjs");
 
-test("normalize input, write five text fields once, then release the lock", () => {
+test("normalize eight fields, generate time, STT and class code, then write A:H once", () => {
   const { api, state } = createRuntime();
+  const start = Date.now();
   const saved = api.saveEmployee({
-    ...record, employeeId: undefined, employeeCode: " Test-01 ", extra: true,
-    fullName: " Kiểm    Thử ".normalize("NFD"), phoneNumber: "000.000-0000",
+    ...record, employeeId: undefined, employeeCode: " 00123 ",
+    fullName: " Kiểm    Thử ".normalize("NFD"), phoneNumber: "090.000-0000",
+    submittedAt: "2000-01-01", ordinal: 999, classCode: "custom", extra: true,
   });
   assert.deepEqual({ ...saved }, record);
-  assert.deepEqual(state.rows[1], Object.values(record));
-  assert.deepEqual(state.formats, [[2, 1, 1, 5, "@"]]);
+  assertSavedRow(state.rows[1]);
+  assert.ok(state.rows[1][0].getTime() >= start && state.rows[1][0].getTime() <= Date.now());
+  assert.deepEqual(state.formats, [
+    [2, 1, 1, 1, "dd/mm/yyyy hh:mm:ss"], [2, 2, 1, 1, "0"], [2, 3, 1, 6, "@"],
+  ]);
   assert.deepEqual(state.events, ["try", "open", "write", "flush", "unlock"]);
 });
 
@@ -18,6 +24,7 @@ for (const [field, value] of [
   ["employeeId", "A"], ["employeeId", "bad id"], ["fullName", "Test 12"],
   ["phoneNumber", 123], ["phoneNumber", "001..1223"], ["phoneNumber", "123"],
   ["subject", "=1+2"], ["regiment", "\u200Bhidden"], ["subject", "  "],
+  ["regiment", "4"], ["regiment", "05"], ["subject", "OTHER"], ["skillLevel", "Bậc 4"],
 ]) {
   test("reject " + field + " before opening Sheets (" + JSON.stringify(value) + ")", () => {
     const { api, state } = createRuntime();
@@ -29,21 +36,77 @@ for (const [field, value] of [
   });
 }
 
-test("reject normalized duplicate, including after a successful request", () => {
+for (const field of ["trainingCourse", "classNumber"]) {
+  test(field + " accepts only nonempty digit strings without trimming or conversion", () => {
+    const { api, state } = createRuntime();
+    for (const value of ["", " 01 ", "1A", "1.5", "-1", "1e3", "1 2", 12]) {
+      const input = { ...record, [field]: value };
+      const message = "Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số";
+      assert.equal(api.validateEmployeeField(field, value).errors[field], message);
+      assert.equal(api.validateEmployee(input).errors[field], message);
+      assert.throws(() => api.saveEmployee(input), err => err.fields[field] === message);
+    }
+    assert.deepEqual(state.events, []);
+  });
+}
+
+test("round-trip all dropdown choices, long courses and leading zeros", () => {
+  const { api, state } = createRuntime();
+  state.caller = "owner@example.test";
+  const courses = ["0", "007", "12345678901234567890", "10"];
+  const levels = ["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1"];
+  for (const [i, subject] of ["COPPHA", "COTTHEP", "XAY", "SONBA"].entries()) {
+    const data = {
+      ...record, employeeId: "000" + i, regiment: i % 2 ? "08" : "04",
+      subject, trainingCourse: courses[i], classNumber: "0" + i, skillLevel: levels[i],
+    };
+    api.saveEmployee(data);
+    const code = ["CG", subject, courses[i], "0" + i].join(".");
+    assert.equal(state.rows[i + 1][5], code);
+    assert.deepEqual({ ...api.getAllEmployees()[i] }, data);
+    assert.equal(api.searchEmployees(code.toLowerCase()).length, 1);
+    assert.equal(api.filterEmployees({ trainingCourse: courses[i], classNumber: data.classNumber }).length, 1);
+  }
+});
+
+test("look up the exact employee code in D and preserve leading zeros in the eight-field record", () => {
+  const other = storedRow.slice();
+  other[3] = "123";
+  other[5] = "CG.XAY.02.03";
+  const { api, state } = createRuntime([header, other, storedRow]);
+  const repository = vm.runInContext("new EmployeeRepository()", api);
+  assert.equal(repository.existsByEmployeeId("0123"), false);
+  assert.equal(repository.findByEmployeeId("0123"), null);
+  assert.deepEqual({ ...repository.findByEmployeeId(" 00123 ").toJSON() }, record);
+  assert.equal(repository.findByEmployeeId("123").getClassCode(), other[5]);
+  assert.throws(() => api.saveEmployee(record), /DUPLICATE_EMPLOYEE_ID: Học viên đã tồn tại\./);
+  assert.deepEqual(state.rows, [header, other, storedRow]);
+  assert.ok(!state.events.includes("write"));
+});
+
+test("reject normalized duplicate after a successful request", () => {
   const { api, state } = createRuntime();
   api.saveEmployee(record);
-  assert.throws(() => api.saveEmployee({ ...record, employeeId: "  test-01  " }), /DUPLICATE_EMPLOYEE_ID/);
+  assert.throws(() => api.saveEmployee({ ...record, employeeId: " 00123 " }),
+    /DUPLICATE_EMPLOYEE_ID: Học viên đã tồn tại\./);
   assert.equal(state.rows.length, 2);
+  assert.equal(state.events.filter(event => event === "write").length, 1);
   assert.equal(state.events.at(-1), "unlock");
 });
 
-test("accept machine keys and the alternate name header, expand a full sheet", () => {
-  for (const row of [Object.keys(record), header.map((v, i) => i === 1 ? "Họ và tên" : v)]) {
-    const { api, state } = createRuntime([row]);
-    state.capacity = 1;
-    api.saveEmployee(record);
-    assert.equal(state.capacity, 2);
-    assert.deepEqual(state.rows[1], Object.values(record));
+test("duplicate checks read only D below the header, even with a malformed F", () => {
+  for (const value of [storedRow[5], "XÂY", "CG:COPPHA.03.01", ""]) {
+    const existing = storedRow.slice();
+    existing[5] = value;
+    const { api, state } = createRuntime([header, existing]);
+    assert.throws(() => api.saveEmployee({ ...record, subject: "XAY", classNumber: "09" }),
+      /DUPLICATE_EMPLOYEE_ID: Học viên đã tồn tại\./);
+    assert.deepEqual(state.reads, [[1, 1, 1, 8], [2, 4, 1, 1]]);
+    assert.deepEqual(state.rows, [header, existing]);
+    assert.deepEqual(state.events, ["try", "open", "unlock"]);
+    api.saveEmployee({ ...record, employeeId: "00124" });
+    assert.equal(state.rows.length, 3);
+    assert.equal(state.rows[2][3], "00124");
   }
 });
 
@@ -55,8 +118,8 @@ test("reject wrong tab ID before accessing its cells", () => {
   assert.deepEqual(state.events, ["try", "open", "unlock"]);
 });
 
-test("no public employee lookup and no spreadsheet access for anonymous callers", () => {
-  const { api, state } = createRuntime([header, Object.values(record)]);
+test("restrict lookup to the owner and reconstruct an eight-field record from C:H", () => {
+  const { api, state } = createRuntime([header, storedRow]);
   for (const caller of ["", "visitor@example.test"]) {
     state.caller = caller;
     assert.throws(() => api.getAllEmployees());
@@ -67,58 +130,39 @@ test("no public employee lookup and no spreadsheet access for anonymous callers"
   state.caller = "owner@example.test";
   assert.deepEqual({ ...api.getAllEmployees()[0] }, record);
   assert.equal(api.searchEmployees("KIỂM").length, 1);
-  assert.equal(api.filterEmployees({ regiment: "nhóm mẫu", phoneNumber: "000.000.0000" }).length, 1);
-  assert.equal(api.filterEmployees({ subject: "mismatch" }).length, 0);
+  assert.equal(api.filterEmployees({ regiment: "04", phoneNumber: "090.000.0000" }).length, 1);
+  assert.equal(api.filterEmployees({ subject: "XAY" }).length, 0);
   assert.throws(() => api.filterEmployees({ extra: "" }));
 });
 
-const numberedHeader = ["", ...header];
-
-for (const title of ["", "STT", "Số thứ tự"]) {
-  test("read and append B:F with A1 " + JSON.stringify(title), () => {
-    const { api, state, post } = createRuntime([[title, ...header]]);
-    const saved = api.saveEmployee({ ...record, employeeId: "0009" });
-    assert.deepEqual(Object.keys(saved), Object.keys(record));
-    assert.deepEqual(state.rows[0], [title, ...header]);
-    assert.deepEqual(state.rows[1], ["=ROW()-1", ...Object.values(saved)]);
-    assert.ok(state.formats.some(([, col, , width, fmt]) => col === 2 && width === 5 && fmt === "@"));
-    assert.equal(post("saveEmployee", saved).error.code, "DUPLICATE_EMPLOYEE_ID");
-    assert.equal(post("saveEmployee", record).success, true);
-    assert.equal(state.rows.length, 3);
-    state.caller = "owner@example.test";
-    assert.deepEqual({ ...api.getAllEmployees()[0] }, { ...saved });
-    assert.equal(api.searchEmployees("0009").length, 1);
-    assert.equal(api.filterEmployees({ regiment: record.regiment }).length, 2);
-  });
-}
-
-test("reuse prefilled numbering, preserve partial rows and formulas, and ignore STT during deduplication", () => {
-  const { api, state } = createRuntime([
-    numberedHeader, ["=row()-1", "", "Hàng đã có nội dung"], ["=row()-1"], ["=row()-1"],
-  ]);
-  api.saveEmployee({ ...record, employeeId: "02" });
-  assert.deepEqual(state.rows[1], ["=row()-1", "", "Hàng đã có nội dung"]);
-  assert.equal(state.rows[2][0], "=row()-1");
-  assert.equal(state.rows[2][1], "02");
-  assert.deepEqual(state.rows[3], ["=row()-1"]);
+test("preserve partial rows and formulas and reuse only trailing STT slots in B", () => {
+  const partial = ["", "=ROW()-1", "", "", "Hàng đã có nội dung"];
+  const formula = ["", "=ROW()-1", "", "", "", "", "", '=""'];
+  const slot = ["", "=row()-1"];
+  const { api, state } = createRuntime([header, partial, formula, slot, slot]);
   api.saveEmployee(record);
-  assert.deepEqual(state.rows[3], ["=row()-1", ...Object.values(record)]);
-  assert.equal(state.rows.length, 4);
+  assert.deepEqual(state.rows.slice(0, 3), [header, partial, formula]);
+  assertSavedRow(state.rows[3]);
+  assert.deepEqual(state.rows[4], slot);
+  api.saveEmployee({ ...record, employeeId: "02" });
+  assert.equal(state.rows[4][3], "02");
+  assert.equal(state.rows.length, 5);
 });
 
-test("a new empty Data sheet gets STT and five labels including a working second insert", () => {
+test("initialize an empty Data sheet with eight labels and expand for a second insert", () => {
   const { api, state } = createRuntime([]);
   state.capacity = 1;
+  state.columns = 8;
   api.saveEmployee(record);
   api.saveEmployee({ ...record, employeeId: "02" });
-  assert.deepEqual(state.rows[0], ["STT", ...header]);
-  assert.deepEqual(state.rows[1], ["=ROW()-1", ...Object.values(record)]);
-  assert.equal(state.rows[2][1], "02");
+  assert.deepEqual(state.rows[0], header);
+  assertSavedRow(state.rows[1]);
+  assert.equal(state.rows[2][3], "02");
   assert.equal(state.capacity, 3);
 });
 
-test("reject unknown, partial and reordered headers without changing the sheet", () => {
-  for (const row of [["Ghi chú", ...header], ["", ...header.slice(0, 4)], ["", ...header.toReversed()]]) {
+test("reject wrong, incomplete or reordered headers without changing the sheet", () => {
+  for (const row of [["Ghi chú", ...header], header.slice(0, 7), header.toReversed(), Object.keys(record)]) {
     const { post, state } = createRuntime([row]);
     assert.equal(post("saveEmployee", record).error.code, "INVALID_SHEET_HEADER");
     assert.deepEqual(state.rows, [row]);
@@ -126,9 +170,10 @@ test("reject unknown, partial and reordered headers without changing the sheet",
   }
 });
 
-test("a five-column legacy grid does not need a sixth column", () => {
-  const { api, state } = createRuntime();
-  state.columns = 5;
-  api.saveEmployee(record);
-  assert.deepEqual(state.rows[1], Object.values(record));
+test("reject a grid narrower than A:H before accessing its cells", () => {
+  const { post, state } = createRuntime([]);
+  state.columns = 7;
+  assert.equal(post("saveEmployee", record).error.code, "INVALID_SHEET_HEADER");
+  assert.deepEqual(state.reads, []);
+  assert.deepEqual(state.rows, []);
 });

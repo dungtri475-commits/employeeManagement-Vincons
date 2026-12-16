@@ -59,21 +59,18 @@
       });
     },
 
-    loadTemplate: async function (route, pageModule) {
-      try {
-        const response = await fetch(route.templateUrl, { cache: "no-cache" });
-        if (!response.ok) {
-          throw new Error("HTTP " + response.status);
-        }
-        return await response.text();
-      } catch (err) {
-        // Fallback when opened directly via file:// where fetch is blocked by CORS
-        if (pageModule && typeof pageModule.getFallbackTemplate === "function") {
-          return pageModule.getFallbackTemplate();
-        }
-        throw err;
-      }
-    },
+   /**
+    * Tải nội dung HTML của trang theo cấu hình Router
+   */
+  loadTemplate: async function (route) {
+    const response = await fetch(route.templateUrl, {
+      cache: "no-cache",
+    });
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+    return response.text();
+  },
 
     handleRouteChange: async function () {
       const RouteConfig = window.EmployeeApp.RouteConfig;
@@ -93,7 +90,7 @@
       try {
         const [, html] = await Promise.all([
           this.loadPageStyle(route.styleUrl),
-          this.loadTemplate(route, pageModule),
+          this.loadTemplate(route),
         ]);
 
         this.container.innerHTML = html;
@@ -105,9 +102,16 @@
           this.currentPage = null;
         }
       } catch (error) {
-        console.error("[Router] Failed to render route:", route.path, error);
+        console.error(
+          "[Router] Failed to render route:", 
+          route.path, 
+          error
+          );
+
         this.container.innerHTML =
-          '<div class="router-loading">Không thể tải giao diện. Vui lòng thử lại.</div>';
+          '<div class="router-loading">' + 
+          'Không thể tải giao diện. Vui lòng thử lại.' + 
+          '</div>';
       }
     },
   };

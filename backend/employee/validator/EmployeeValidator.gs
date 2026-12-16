@@ -1,7 +1,7 @@
 /** Kiểm tra định dạng từng trường và toàn bộ học viên trước khi ghi vào Data. */
 class EmployeeValidator {
   /**
-   * Kiểm tra cả năm trường ở bước lưu để chặn bản ghi không hợp lệ.
+   * Kiểm tra cả tám trường ở bước lưu để chặn bản ghi không hợp lệ.
    * @param {Employee} employee Học viên đã được Service chuẩn hóa.
    * @throws {EmployeeError} Gộp thông báo của tất cả trường sai vào một lỗi nghiệp vụ.
    */
@@ -16,16 +16,19 @@ class EmployeeValidator {
    * Chạy quy tắc của từng trường được chọn và gom lỗi theo tên trường để hiển thị trên form.
    * Lỗi ngoài phạm vi kiểm tra dữ liệu được chuyển tiếp cho Controller xử lý.
    * @param {Object} data Dữ liệu đã chuẩn hóa của học viên.
-   * @param {string[]} [fields] Các trường cần kiểm tra, mặc định là cả năm trường.
+   * @param {string[]} [fields] Các trường cần kiểm tra, mặc định là cả tám trường.
    * @returns {Object} valid cho biết kết quả chung, errors chứa thông báo của từng trường sai.
    */
   inspect(data, fields = EMPLOYEE_FIELDS_) {
     const checks = {
+      regiment: this.validateRegiment,
       employeeId: this.validateEmployeeId,
       fullName: this.validateFullName,
-      phoneNumber: this.validatePhoneNumber,
       subject: this.validateSubject,
-      regiment: this.validateRegiment,
+      trainingCourse: this.validateDigits,
+      classNumber: this.validateDigits,
+      skillLevel: this.validateSkillLevel,
+      phoneNumber: this.validatePhoneNumber,
     };
     const errors = {};
     for (const field of fields) {
@@ -69,14 +72,32 @@ class EmployeeValidator {
     }
   }
 
-  /** Kiểm tra môn học bắt buộc phải có ít nhất một chữ cái hoặc chữ số. */
+  /** Chỉ chấp nhận môn học trong danh sách dùng để tạo mã lớp. */
   validateSubject(subject) {
-    this.validateText_(subject, "Môn học", 1);
+    if (!EMPLOYEE_SUBJECTS_.includes(subject)) {
+      throw new EmployeeError("Vui lòng chọn môn học hợp lệ.");
+    }
   }
 
-  /** Kiểm tra tên hoặc số hiệu trung đoàn theo các quy tắc văn bản bắt buộc. */
+  /** Kiểm tra đúng số hiệu trung đoàn, kể cả số 0 ở đầu. */
   validateRegiment(regiment) {
-    this.validateText_(regiment, "Trung đoàn", 1);
+    if (!EMPLOYEE_REGIMENTS_.includes(regiment)) {
+      throw new EmployeeError("Trung đoàn chỉ được phép là 04 hoặc 08.");
+    }
+  }
+
+  /** Khóa đào tạo và lớp phải là chuỗi không rỗng chỉ gồm chữ số từ 0 đến 9. */
+  validateDigits(value) {
+    if (typeof value !== "string" || !EMPLOYEE_DIGITS_.test(value)) {
+      throw new EmployeeError("Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số");
+    }
+  }
+
+  /** Chỉ chấp nhận bậc nghề thuộc danh sách cho phép. */
+  validateSkillLevel(skillLevel) {
+    if (!EMPLOYEE_SKILL_LEVELS_.includes(skillLevel)) {
+      throw new EmployeeError("Vui lòng chọn bậc nghề hợp lệ.");
+    }
   }
 
   /**

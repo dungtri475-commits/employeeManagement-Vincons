@@ -2,11 +2,32 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const { backendFiles } = require("../tools/build.cjs");
 
-const header = ["Mã nhân viên", "Họ tên", "Số điện thoại", "Môn học", "Trung đoàn"];
+// Các trường gửi từ biểu mẫu và các ô A:H là hai cấu trúc khác nhau.
+const header = [
+  "Thời gian", "STT", "Trung đoàn", "Mã nhân viên", "Họ tên", "Môn học", "Bậc nghề", "Số điện thoại",
+];
 const record = {
-  employeeId: "Test-01", fullName: "Kiểm Thử", phoneNumber: "0000000000",
-  subject: "Môn mẫu", regiment: "Nhóm mẫu",
+  regiment: "04",
+  employeeId: "00123",
+  fullName: "Kiểm Thử",
+  subject: "COPPHA",
+  trainingCourse: "0123",
+  classNumber: "01",
+  skillLevel: "Bậc 3",
+  phoneNumber: "0900000000",
 };
+const storedRow = [
+  new Date("2026-01-02T03:04:05Z"), "=ROW()-1", "04", "00123", "Kiểm Thử",
+  "CG.COPPHA.0123.01", "Bậc 3", "0900000000",
+];
+
+function assertSavedRow(row) {
+  assert.equal(row.length, 8);
+  // Date được tạo trong ngữ cảnh VM riêng của Apps Script.
+  assert.ok(Number.isFinite(Date.prototype.getTime.call(row[0])));
+  assert.deepEqual(row.slice(1), storedRow.slice(1));
+}
+
 const config = { parentId: "offline-spreadsheet", dataSheetId: 17 };
 const bundle = backendFiles(config);
 const server = new vm.Script(Object.entries(bundle)
@@ -110,4 +131,4 @@ function createRuntime(initial = [header]) {
   return { api, state, post };
 }
 
-module.exports = { createRuntime, record, header, config };
+module.exports = { createRuntime, record, header, storedRow, assertSavedRow, config };

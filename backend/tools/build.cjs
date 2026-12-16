@@ -123,16 +123,33 @@ function writeFiles(folder, files) {
     }
   }
   fs.mkdirSync(target, { recursive: true });
+
+  // Chỉ nhận diện tệp .gs cũ nếu gói mới có đúng tệp thay thế dưới backend/employee/.
+  const previousFiles = [];
   for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
-    const name = path.relative(target, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
-    if (entry.isSymbolicLink() || (!entry.isDirectory() && !Object.hasOwn(files, name))) {
-      throw new Error("Kiểm tra tệp ngoài gói build trong " + folder + "/" + name);
+    const file = path.join(entry.parentPath, entry.name);
+    const name = path.relative(target, file).split(path.sep).join("/");
+    if (entry.isSymbolicLink()) throw new Error("Liên kết trong gói build " + folder + "/" + name);
+    if (entry.isDirectory() || (entry.isFile() && Object.hasOwn(files, name))) continue;
+
+    const replacement = name.replace(/^backend\//, "backend/employee/");
+    if (folder === appDir && entry.isFile() && name.endsWith(".gs") &&
+        replacement !== name && Object.hasOwn(files, replacement)) {
+      previousFiles.push(file);
+      continue;
     }
+    throw new Error("Kiểm tra tệp ngoài gói build trong " + folder + "/" + name);
   }
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(target, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content);
+  }
+
+  // Chỉ dọn bản cũ sau khi đã kiểm tra toàn bộ đích và ghi xong gói mới.
+  for (const file of previousFiles) fs.unlinkSync(file);
+  for (const dir of new Set(previousFiles.map(file => path.dirname(file)))) {
+    if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
   }
   console.log(folder + " (" + Object.keys(files).length + " tệp)");
 }

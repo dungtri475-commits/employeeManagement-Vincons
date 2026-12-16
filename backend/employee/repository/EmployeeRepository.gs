@@ -1,10 +1,27 @@
 const EMPLOYEE_LABELS_ = Object.freeze([
+  "Thời gian",
+  "STT",
+  "Trung đoàn",
   "Mã nhân viên",
-  "Họ tên", 
-  "Số điện thoại", 
-  "Môn học", 
-  "Trung đoàn"
-  ]);
+  "Họ tên",
+  "Môn học",
+  "Bậc nghề",
+  "Số điện thoại",
+]);
+
+const EMPLOYEE_COLUMNS_ = Object.freeze({
+  SUBMITTED_AT: 1,
+  ORDINAL: 2,
+  REGIMENT: 3,
+  EMPLOYEE_ID: 4,
+  FULL_NAME: 5,
+  CLASS_CODE: 6,
+  SKILL_LEVEL: 7,
+  PHONE_NUMBER: 8,
+});
+
+// C:H chứa sáu giá trị nghiệp vụ, trong đó F gộp môn học, khóa đào tạo và lớp.
+const EMPLOYEE_DATA_WIDTH_ = EMPLOYEE_COLUMNS_.PHONE_NUMBER - EMPLOYEE_COLUMNS_.REGIMENT + 1;
 
 /** Chuyển đổi giữa các dòng trong trang tính Data và đối tượng Employee. */
 class EmployeeRepository {
@@ -33,30 +50,30 @@ class EmployeeRepository {
       throw new EmployeeError("Không tìm thấy đúng trang tính Data.");
     }
 
-    this.firstColumn_ = this.resolveFirstColumn_(sheet);
+    this.assertHeader_(sheet);
     this.sheet_ = sheet;
     return sheet;
   }
 
-  /** Xác định cột mã theo cả năm tiêu đề. Chỉ chấp nhận cột A trống hoặc có nhãn STT khi dùng B:F. */
-  resolveFirstColumn_(sheet) {
-    const width = Math.min(sheet.getMaxColumns(), EMPLOYEE_FIELDS_.length + 1);
-    if (width >= EMPLOYEE_FIELDS_.length) {
-      if (!sheet.getLastRow()) return width > EMPLOYEE_FIELDS_.length ? 2 : 1;
-      const header = sheet.getRange(1, 1, 1, width).getDisplayValues()[0].map(employeeKey_);
-      const matches = offset => EMPLOYEE_FIELDS_.every((field, index) => {
-        const cell = header[offset + index];
-        return cell === employeeKey_(field) || cell === employeeKey_(EMPLOYEE_LABELS_[index]) ||
-          (index === 1 && cell === "họ và tên");
-      });
-      if (["", "stt", "số thứ tự"].includes(header[0]) && matches(1)) return 2;
-      if (matches(0)) return 1;
+  /** Chỉ cho phép tự tạo tiêu đề khi Data hoàn toàn trống và có đủ tám cột. */
+  assertHeader_(sheet) {
+    const width = EMPLOYEE_LABELS_.length;
+    if (sheet.getMaxColumns() < width) {
+      throw new EmployeeError("Trang tính Data không đủ tám cột.", "INVALID_SHEET_HEADER");
     }
-    throw new EmployeeError("Tiêu đề năm cột học viên trong Data không hợp lệ.", "INVALID_SHEET_HEADER");
+    if (sheet.getLastRow() === 0) return;
+
+    const header = sheet.getRange(1, 1, 1, width).getDisplayValues()[0];
+    const valid = EMPLOYEE_LABELS_.every((label, index) =>
+      employeeKey_(header[index]) === employeeKey_(label)
+    );
+    if (!valid) {
+      throw new EmployeeError("Cấu trúc tám cột trong Data không hợp lệ.", "INVALID_SHEET_HEADER");
+    }
   }
 
   /**
-   * Đọc năm cột học viên từ dòng thứ hai trong một lần, bỏ qua dòng trống mã nhân viên.
+   * Đọc các cột C:H từ dòng thứ hai trong một lần, bỏ qua dòng trống mã nhân viên ở D.
    * @returns {Employee[]} Danh sách theo thứ tự trên trang tính, có thể là mảng rỗng.
    */
   findAll() {
@@ -64,28 +81,36 @@ class EmployeeRepository {
     const count = sheet.getLastRow() - 1;
     if (count <= 0) return [];
 
-    return sheet.getRange(2, this.firstColumn_, count, EMPLOYEE_FIELDS_.length).getDisplayValues()
-      .filter(row => row[0].trim() !== "")
+    const idIndex = EMPLOYEE_COLUMNS_.EMPLOYEE_ID - EMPLOYEE_COLUMNS_.REGIMENT;
+    return sheet.getRange(2, EMPLOYEE_COLUMNS_.REGIMENT, count, EMPLOYEE_DATA_WIDTH_).getDisplayValues()
+      .filter(row => row[idIndex].trim() !== "")
       .map(row => this.fromRow_(row));
   }
 
-  /**
-   * Tìm lần xuất hiện đầu tiên của mã sau khi chuẩn hóa khoảng trắng và chữ hoa, chữ thường.
-   * @param {string} id Mã nhân viên cần tra cứu.
-   * @returns {Employee|null} Học viên tìm được hoặc null nếu mã trống hay chưa tồn tại.
-   */
-  findByEmployeeId(id) {
+  /** Tìm số dòng của mã nhân viên trong cột D, trả null nếu chưa có mã. */
+  findEmployeeRow_(id) {
     const key = employeeKey_(id);
     if (!key) return null;
     const sheet = this.getSheet();
     const count = sheet.getLastRow() - 1;
     if (count <= 0) return null;
 
-    // Chỉ đọc thêm cả dòng khi tìm thấy mã tương ứng trong cột mã.
-    const index = sheet.getRange(2, this.firstColumn_, count, 1).getDisplayValues()
+    const index = sheet.getRange(2, EMPLOYEE_COLUMNS_.EMPLOYEE_ID, count, 1).getDisplayValues()
       .findIndex(row => employeeKey_(row[0]) === key);
-    if (index < 0) return null;
-    const row = sheet.getRange(index + 2, this.firstColumn_, 1, EMPLOYEE_FIELDS_.length).getDisplayValues()[0];
+    return index < 0 ? null : index + 2;
+  }
+
+  /** Kiểm tra trùng chỉ theo mã, kể cả khi cột F của dòng cũ chưa có mã lớp chuẩn. */
+  existsByEmployeeId(id) {
+    return this.findEmployeeRow_(id) !== null;
+  }
+
+  /** Chỉ đọc và tách mã lớp khi cần trả về toàn bộ thông tin học viên. */
+  findByEmployeeId(id) {
+    const rowNumber = this.findEmployeeRow_(id);
+    if (rowNumber === null) return null;
+    const row = this.getSheet().getRange(rowNumber, EMPLOYEE_COLUMNS_.REGIMENT, 1, EMPLOYEE_DATA_WIDTH_)
+      .getDisplayValues()[0];
     return this.fromRow_(row);
   }
 
@@ -108,61 +133,82 @@ class EmployeeRepository {
   }
 
   /**
-   * Chỉ tái sử dụng các dòng cuối có đúng công thức STT và toàn bộ B:F trống.
-   * Giữ nguyên cả dòng nhập dở và công thức có kết quả hiển thị rỗng.
+   * Chỉ tái sử dụng các dòng cuối có riêng công thức STT ở B.
+   * Bảo toàn cả dữ liệu nhập dở và công thức đang hiển thị rỗng ở A hoặc C:H.
    */
   nextRow_(sheet, lastRow) {
     if (lastRow < 2) return 2;
-    const width = EMPLOYEE_FIELDS_.length;
-    if (this.firstColumn_ === 1 || !sheet.getRange(lastRow, 2, 1, width).isBlank()) return lastRow + 1;
+    if (!sheet.getRange(lastRow, EMPLOYEE_COLUMNS_.EMPLOYEE_ID).isBlank()) return lastRow + 1;
 
-    const range = sheet.getRange(2, 1, lastRow - 1, width + 1);
+    const range = sheet.getRange(2, 1, lastRow - 1, EMPLOYEE_LABELS_.length);
     const values = range.getValues();
     const formulas = range.getFormulas();
+    const ordinalIndex = EMPLOYEE_COLUMNS_.ORDINAL - 1;
     let row = lastRow + 1;
     for (let i = values.length - 1; i >= 0; i--) {
-      if (!/^=ROW\(\)-1$/i.test(formulas[i][0]) ||
-          values[i].slice(1).some(value => value !== "") || formulas[i].slice(1).some(Boolean)) break;
+      if (!/^=ROW\(\)-1$/i.test(formulas[i][ordinalIndex])) break;
+      const hasOtherData = values[i].some((value, column) =>
+        column !== ordinalIndex && (value !== "" || formulas[i][column] !== "")
+      );
+      if (hasOtherData) break;
       row = i + 2;
     }
     return row;
   }
 
   /**
-   * Ghi năm trường dưới dạng văn bản trong một lần setValues. Chỉ sinh STT
-   * cho dòng mới của bố cục B:F. Không đưa STT vào đối tượng Employee.
+   * Ghi thời gian nhận yêu cầu, STT và dữ liệu C:H trong một lần setValues.
+   * @param {Employee} employee Học viên đã qua kiểm tra.
+   * @param {Date} submittedAt Thời điểm Service nhận yêu cầu lưu.
    */
-  append(employee) {
+  append(employee, submittedAt) {
     const sheet = this.getSheet();
     const lastRow = sheet.getLastRow();
     const row = this.nextRow_(sheet, lastRow);
     const capacity = sheet.getMaxRows();
     if (row > capacity) sheet.insertRowsAfter(capacity, row - capacity);
 
-    const addOrdinal = this.firstColumn_ === 2 && row > lastRow;
-    const values = employee.toRow();
-    const rows = [values];
-    if (addOrdinal) {
-      values.unshift("=ROW()-1");
-      sheet.getRange(row, 1).setNumberFormat("0");
-    }
-    if (!lastRow) rows.unshift(addOrdinal ? ["STT", ...EMPLOYEE_LABELS_] : EMPLOYEE_LABELS_.slice());
+    const rows = [[submittedAt, "=ROW()-1", ...employee.toRow()]];
+    if (lastRow === 0) rows.unshift(EMPLOYEE_LABELS_.slice());
 
-    // Bảo toàn số 0 đầu mã và số điện thoại, kể cả khi dùng bảng cũ A:E.
-    sheet.getRange(row, this.firstColumn_, 1, EMPLOYEE_FIELDS_.length).setNumberFormat("@");
-    sheet.getRange(lastRow ? row : 1, addOrdinal ? 1 : this.firstColumn_, rows.length, values.length)
-      .setValues(rows);
+    sheet.getRange(row, EMPLOYEE_COLUMNS_.SUBMITTED_AT).setNumberFormat("dd/mm/yyyy hh:mm:ss");
+    sheet.getRange(row, EMPLOYEE_COLUMNS_.ORDINAL).setNumberFormat("0");
+    // Giữ nguyên số 0 đầu trung đoàn, mã nhân viên và số điện thoại.
+    sheet.getRange(row, EMPLOYEE_COLUMNS_.REGIMENT, 1, EMPLOYEE_DATA_WIDTH_).setNumberFormat("@");
+    sheet.getRange(lastRow === 0 ? 1 : row, 1, rows.length, EMPLOYEE_LABELS_.length).setValues(rows);
     SpreadsheetApp.flush();
   }
 
   /**
-   * Ánh xạ từng ô của một dòng sang tên trường theo cùng thứ tự với Employee.toRow().
-   * @param {string[]} row Giá trị hiển thị của năm ô dữ liệu, bỏ qua STT.
-   * @returns {Employee} Đối tượng đại diện cho dòng vừa đọc.
+   * Tách mã lớp ở F thành môn học, khóa đào tạo và lớp khi đọc C:H.
+   * Với dòng cũ thiếu mã lớp, giữ trống cả ba trường đến khi có dữ liệu.
+   * @param {string[]} row Giá trị hiển thị của sáu ô từ C đến H.
+   * @returns {Employee} Học viên tương ứng với dòng vừa đọc.
    */
   fromRow_(row) {
-    const data = {};
-    EMPLOYEE_FIELDS_.forEach((field, index) => { data[field] = row[index]; });
-    return new Employee(data);
+    const [regiment, employeeId, fullName, classCode, skillLevel, phoneNumber] = row;
+    const parts = classCode ? classCode.split(".") : [];
+    const [prefix, subject, trainingCourse, classNumber] = parts;
+
+    if (classCode && (
+      parts.length !== 4 ||
+      prefix !== EMPLOYEE_CLASS_PREFIX_ ||
+      !EMPLOYEE_SUBJECTS_.includes(subject) ||
+      !EMPLOYEE_DIGITS_.test(trainingCourse) ||
+      !EMPLOYEE_DIGITS_.test(classNumber)
+    )) {
+      throw new EmployeeError("Mã lớp trong Data không hợp lệ.", "INVALID_CLASS_CODE");
+    }
+
+    return new Employee({
+      regiment,
+      employeeId,
+      fullName,
+      subject,
+      trainingCourse,
+      classNumber,
+      skillLevel,
+      phoneNumber,
+    });
   }
 }

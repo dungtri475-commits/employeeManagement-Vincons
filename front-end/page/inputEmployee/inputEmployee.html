@@ -8,39 +8,194 @@
   <h2 class="input-employee-heading">Nhập thông tin</h2>
 
   <form id="input-employee-form" class="input-employee-form" novalidate>
+    <!-- Form nhập Trung đoàn-->
+    <div class="form-group" data-field="regiment">    
+      <label class="form-label" for="regiment">
+         Trung đoàn 
+      </label>
+
+      <select
+        id="regiment"
+        name="regiment"
+        class="form-control"
+        aria-describedby="regiment-error"
+        required
+      >
+
+        <option value="">Chọn trung đoàn</option>
+        <option value="04">04</option>
+        <option value="08">08</option>
+      </select>
+
+      <p 
+         class="form-error"
+         id="regiment-error"
+         role="alert"
+        >
+      </p>
+    </div>
+
+    <!--Form nhập mã nhân viên-->
     <div class="form-group" data-field="employeeCode">
       <label class="form-label" for="employeeCode">Mã nhân viên</label>
       <input
         id="employeeCode"
         name="employeeCode"
+        aria-describedby="employeeCode-error"
         type="text"
         class="form-control"
         placeholder="Nhập thông tin"
         autocomplete="off"
         required
       />
-      <p class="form-error" id="employeeCode-error" role="alert"></p>
+      <p 
+        class="form-error" 
+        id="employeeCode-error" 
+        role="alert"
+       >
+      </p>
     </div>
 
+    <!--Form nhập Họ và tên-->
     <div class="form-group" data-field="fullName">
       <label class="form-label" for="fullName">Họ và tên</label>
       <input
         id="fullName"
         name="fullName"
+        aria-describedby="fullName-error"
         type="text"
         class="form-control"
         placeholder="Nhập thông tin"
         autocomplete="name"
         required
       />
-      <p class="form-error" id="fullName-error" role="alert"></p>
+      <p 
+         class="form-error" 
+         id="fullName-error" 
+         role="alert"
+        >
+      </p>
     </div>
 
+    <!--Form chọn môn học-->
+    <div class="form-group" data-field="subject">
+      <label class="form-label" for="subject"> 
+        Môn học 
+      </label>
+
+      <select
+       id="subject"
+       name="subject"
+       class="form-control"
+       aria-describedby="subject-error"
+       required
+      >
+        <option value="">Chọn môn học</option>
+        <option value="COPPHA">COPPHA</option>
+        <option value="COTTHEP">COTTHEP</option>
+        <option value="XAY">XAY</option>
+        <option value="SONBA">SONBA</option>
+      </select>
+
+      <p 
+        class="form-error" 
+        id="subject-error" 
+        role="alert"
+       >
+      </p>
+    </div>
+
+    <!--Form nhập khoá đào tạo-->
+    <div class="form-group" data-field="trainingCourse">
+      <label class="form-label" for="trainingCourse">
+        Khoá đào tạo
+      </label>
+
+      <input 
+        id="trainingCourse"
+        name="trainingCourse"
+        aria-describedby="trainingCourse-error"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]+"
+        class="form-control"
+        placeholder="Nhập khoá đào tạo"
+        required
+      />
+
+      <p
+         class="form-error"
+         id="trainingCourse-error"
+         role="alert"
+        >
+      </p>
+    </div>
+
+    <!--Form nhập lớp đào tạo-->
+    <div class="form-group" data-field="trainingClass">
+      <label class="form-label" for="trainingClass">
+        Lớp
+      </label>
+
+      <input
+        id="trainingClass"
+        name="trainingClass"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]+"
+        class="form-control"
+        placeholder="Nhập lớp"
+        autocomplete="off"
+        aria-describedby="trainingClass-error"
+        required
+      />
+
+      <p 
+         class="form-error"
+         id="trainingClass-error"
+         role="alert"
+        >
+      </p>
+    </div>
+
+    <!--Form chọn bậc nghề-->
+    <div class="form-group" data-field="skillLevel">
+      <label class="form-label" for="skillLevel">
+        Bậc nghề
+      </label>
+
+      <select
+         id="skillLevel"
+         name="skillLevel"
+         class="form-control"
+         aria-describedby="skillLevel-error"
+         required
+       >
+         <option value="">Chọn bậc nghề</option>
+         <option value="Phụ trợ">Phụ trợ</option>
+         <option value="Bậc 3">Bậc 3</option>
+         <option value="Bậc 2">Bậc 2</option>
+         <option value="Bậc 1">Bậc 1</option>
+      </select>
+        
+      <p
+         class="form-error"
+         id="skillLevel-error"
+         role="alert" 
+       >
+      </p>
+    </div>
+
+    <!--Form nhập số điện thoại-->
     <div class="form-group" data-field="phoneNumber">
-      <label class="form-label" for="phoneNumber">Số điện thoại</label>
+      <label class="form-label" for="phoneNumber"> 
+        Số điện thoại
+      </label>
+
       <input
         id="phoneNumber"
         name="phoneNumber"
+        aria-describedby="phoneNumber-error"
         type="tel"
         inputmode="tel"
         class="form-control"
@@ -48,45 +203,26 @@
         autocomplete="tel"
         required
       />
-      <p class="form-error" id="phoneNumber-error" role="alert"></p>
-    </div>
 
-    <div class="form-group" data-field="subject">
-      <label class="form-label" for="subject">Môn học</label>
-      <input
-        id="subject"
-        name="subject"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="off"
-        required
-      />
-      <p class="form-error" id="subject-error" role="alert"></p>
-    </div>
-
-    <div class="form-group" data-field="regiment">
-      <label class="form-label" for="regiment">Trung đoàn</label>
-      <input
-        id="regiment"
-        name="regiment"
-        type="text"
-        class="form-control"
-        placeholder="Nhập thông tin"
-        autocomplete="off"
-        required
-      />
-      <p class="form-error" id="regiment-error" role="alert"></p> 
+      <p 
+         class="form-error" 
+         id="phoneNumber-error" 
+         role="alert"
+        > 
+      </p>
     </div>
 
     <div class="form-actions">
+
       <button type="button" id="btn-reset" class="btn btn-secondary">
         Làm mới
       </button>
+
       <button type="submit" id="btn-submit" class="btn btn-primary">
         <span class="btn__spinner" aria-hidden="true"></span>
         <span class="btn__label">Lưu dữ liệu</span>
       </button>
+
     </div>
   </form>
 </section>
