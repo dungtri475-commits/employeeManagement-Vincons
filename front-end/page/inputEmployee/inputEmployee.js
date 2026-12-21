@@ -26,6 +26,7 @@
       "COTTHEP",
       "XAY",
       "SONBA",
+      "TRAT"
     ],
 
     skillLevel: [

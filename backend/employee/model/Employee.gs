@@ -10,10 +10,28 @@ const EMPLOYEE_FIELDS_ = Object.freeze([
   "phoneNumber",
 ]);
 
+// ma mat dinh cho ma lop la can gio viet tac la CG
 const EMPLOYEE_CLASS_PREFIX_ = "CG";
+
+// trung doan
 const EMPLOYEE_REGIMENTS_ = Object.freeze(["04", "08"]);
-const EMPLOYEE_SUBJECTS_ = Object.freeze(["COPPHA", "COTTHEP", "XAY", "SONBA"]);
-const EMPLOYEE_SKILL_LEVELS_ = Object.freeze(["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1"]);
+
+// mon hoc
+const EMPLOYEE_SUBJECTS_ = Object.freeze([
+  "COPPHA", 
+  "COTTHEP", 
+  "XAY", 
+  "SONBA",
+  "TRAT"
+  ]);
+
+  // bac nghe
+const EMPLOYEE_SKILL_LEVELS_ = Object.freeze([
+  "Phụ trợ", 
+  "Bậc 3", 
+  "Bậc 2", 
+  "Bậc 1"
+  ]);
 const EMPLOYEE_DIGITS_ = /^[0-9]+$/;
 
 // WeakMap giữ dữ liệu riêng của từng đối tượng, chỉ các phương thức bên dưới đọc trực tiếp.
