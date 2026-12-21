@@ -53,9 +53,9 @@ for (const field of ["trainingCourse", "classNumber"]) {
 test("round-trip all dropdown choices, long courses and leading zeros", () => {
   const { api, state } = createRuntime();
   state.caller = "owner@example.test";
-  const courses = ["0", "007", "12345678901234567890", "10"];
-  const levels = ["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1"];
-  for (const [i, subject] of ["COPPHA", "COTTHEP", "XAY", "SONBA"].entries()) {
+  const courses = ["0", "007", "12345678901234567890", "10", "03"];
+  const levels = ["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1", "Bậc 3"];
+  for (const [i, subject] of ["COPPHA", "COTTHEP", "XAY", "SONBA", "TRAT"].entries()) {
     const data = {
       ...record, employeeId: "000" + i, regiment: i % 2 ? "08" : "04",
       subject, trainingCourse: courses[i], classNumber: "0" + i, skillLevel: levels[i],
