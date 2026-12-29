@@ -81,7 +81,7 @@ class EmployeeService {
     return {
       regiment: raw("regiment"),
       employeeId: employeeText_(id),
-      fullName: employeeText_(employeeData.fullName),
+      fullName: employeeFullName_(employeeData.fullName),
       subject: raw("subject"),
       trainingCourse: raw("trainingCourse"),
       classNumber: raw("classNumber"),
