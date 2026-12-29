@@ -147,6 +147,8 @@
 
     // kiểm tra khoá đào tạo (trainingCourse) và lớp (trainingClass) trước khi chuẩn hoá
     if (name === "trainingCourse" || name === "trainingClass") {
+
+      // kiem tra du lieu rong
       if (input === "") {
         return required;
       }
@@ -156,6 +158,12 @@
         return DIGIT_ERROR;
         }  
       }
+
+      // Gioi han toi da 2 chu so
+      if (input.length > 2) {
+        return "Chỉ được nhập tối đa 2 chữ số.";
+      }
+      
       return "";
     }
 
