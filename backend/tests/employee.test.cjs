@@ -20,8 +20,33 @@ test("normalize eight fields, generate time, STT and class code, then write A:H 
   assert.deepEqual(state.events, ["try", "open", "write", "flush", "unlock"]);
 });
 
+test("direct saves normalize case and whitespace while preserving accents and repeated words", () => {
+  const { api, state } = createRuntime();
+  const cases = [
+    ["  nGÔ   tRí\tdŨnG ".normalize("NFD"), "Ngô Trí Dũng"],
+    ["NGÔ TRÍ DŨNG", "Ngô Trí Dũng"],
+    ["ngô trí dũng", "Ngô Trí Dũng"],
+    ["ĐẶNG  BẢO  BẢO", "Đặng Bảo Bảo"],
+    ["nGô dŨng", "Ngô Dũng"],
+    ["NgUyỄn vĂn An", "Nguyễn Văn An"],
+    ["TrẦn ThỊ bẢo", "Trần Thị Bảo"],
+  ];
+  for (const [index, [fullName, expected]] of cases.entries()) {
+    const data = { ...record, employeeId: "00" + index, fullName };
+    assert.equal(api.validateEmployeeField("fullName", fullName).valid, true);
+    assert.equal(api.validateEmployee(data).valid, true);
+    assert.equal(api.saveEmployee(data).fullName, expected);
+    assert.equal(state.rows[index + 1][4], expected);
+  }
+});
+
 for (const [field, value] of [
   ["employeeId", "A"], ["employeeId", "bad id"], ["fullName", "Test 12"],
+  ["fullName", "   "], ["fullName", " A "], ["fullName", "=ABC"], ["fullName", "Ngô\u200bTrí"],
+  ["fullName", "NgôTríDũng"], ["fullName", "NGÔTRÍDŨNG"], ["fullName", "ngotridung"],
+  ["fullName", "Dũng"], ["fullName", "  Dũng  "],
+  ["fullName", "Ngô-Trí Dũng"], ["fullName", "Ngô.Trí Dũng"],
+  ["fullName", "O'Neill An"], ["fullName", "ANH-THƯ O'NEILL"],
   ["phoneNumber", 123], ["phoneNumber", "001..1223"], ["phoneNumber", "123"],
   ["subject", "=1+2"], ["regiment", "\u200Bhidden"], ["subject", "  "],
   ["regiment", "4"], ["regiment", "05"], ["subject", "OTHER"], ["skillLevel", "Bậc 4"],

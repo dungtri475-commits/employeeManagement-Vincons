@@ -52,6 +52,80 @@
     return value.normalize("NFC").trim().replace(/\s+/g, " ");
   }
 
+  // Xét riêng từng từ để xử lý cả trường hợp chỉ một phần họ tên viết liền.
+  function splitJoinedName(word) {
+    const parts = [];
+    let start = 0;
+    let hasVowel = false;
+    let vowelGroups = 0;
+    let previousWasVowel = false;
+    for (let i = 0; i < word.length; i++) {
+      const lower = word[i].toLowerCase();
+      const isVowel = "aeiouy".includes(lower.normalize("NFD")[0]);
+      if (i > 0 && word[i] !== lower) {
+        if (i - start < 2 || !hasVowel) return [word];
+        parts.push(word.slice(start, i));
+        start = i;
+        hasVowel = false;
+      }
+      if (isVowel && !previousWasVowel) vowelGroups++;
+      if (isVowel) hasVowel = true;
+      previousWasVowel = isVowel;
+    }
+    // Một cụm nguyên âm duy nhất có thể thuộc cùng một tiếng viết lẫn hoa thường.
+    if (vowelGroups < 2 || !hasVowel || word.length - start < 2) return [word];
+    parts.push(word.slice(start));
+    return parts;
+  }
+
+ function normalizeFullName(value) {
+
+  // Kiểm tra kiểu dữ liệu
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  let text = "";
+
+  for (const character of value.normalize("NFC").trim()) {
+    if (character.trim() === "") {
+      text += " ";
+    } else {
+      text += character;
+    }
+  }
+
+  // tach chuoi theo khoang trang
+  const words = text.split(" ");
+  const result = [];
+  // Duyệt từng phần tử trong mảng
+  for (let i = 0; i < words.length; i++) {
+
+    // Bỏ qua phần tử rỗng
+    if (words[i] === "") {
+      continue;
+    }
+
+    // Chuyển toàn bộ từ thành chữ thường
+    const word = words[i].toLowerCase();
+
+    // Lấy ký tự đầu tiên và viết hoa
+    const firstLetter = word.charAt(0).toUpperCase();
+
+    // Lấy các ký tự còn lại
+    const remainingLetters = word.slice(1);
+
+    // Ghép lại thành một từ hoàn chỉnh
+    const normalizedWord = firstLetter + remainingLetters;
+
+    // Thêm vào mảng kết quả
+    result.push(normalizedWord);
+  }
+
+  // Ghép các từ bằng một dấu khoảng trắng
+  return result.join(" ");
+}
+
   // Kiểm tra chữ cái có dấu và không dấu
   function isAllowedLetter(character) {
     const letter = character.normalize("NFD")[0].toLowerCase();
@@ -157,38 +231,48 @@
       return "";
     }
 
-    /**
-     * Kiểm tra họ và tên
-     * chỉ cho phép ký tự chữ cái và khoảng trắng
-     * không cho phép các ký tự đặt biệt và chữ số
-    */
+    // Kiểm tra khi nhập nhưng chỉ cập nhật nội dung ô lúc rời ô hoặc gửi biểu mẫu.
     if (name === "fullName") {
-     const fullName = input.normalize("NFC");
+     
+      // chuan hoa Unicode va xoa khoang trang hai dau
+      const fullName = input.normalize("NFC").trim();
 
-     // kiểm tra độ dài. Tối thiểu là 2
-     if (fullName.length < 2) {
-      return "Họ và tên cần tối thiểu 2 ký tự. Vui lòng nhập lại"
-     }
-
-     // Kiểm tra khoảng trắng đầu và cuối
-     if (fullName.startsWith(" ") || fullName.endsWith(" ")) {
-      return "Họ tên không được chứa khoảng trắng đầu và cuối. ";
-     }
-
-     //kiểm tra từng ký tự cho phép chứ cái có dấu
-     for (const character of fullName) {
-      // cho phép khoảng trắng
-      if (character === " "){
-        continue;
+      // kiem tra du lieu rong
+      if (fullName === "") {
+        return required;
       }
 
-      if (!isAllowedLetter(character)) {
-        return "Họ tên không được chúa ký tự chữ số và ký tự đặc biệt. ";
+      // kiem tra do dai ki tu
+      if (fullName.length < 2) {
+        return "Họ và tên cần tối thiểu 2 ký tự.";
       }
-     }
-     // dữ liệu hợp lệ
-     return "";
-  }
+
+      // bien danh dau su ton tai cua khoang trang
+      // ban dau gia dinh chua co khoang trang
+      let hasSpace = false;
+
+      // duyet tung ki tu
+      for (const character of fullName) {
+
+        // kiem tra khoang trang
+        if (character.trim() === "") {
+           hasSpace = true;
+           continue;
+        }
+        
+        // kiem tra chu cai
+        if (!isAllowedLetter(character)) {
+          return "Họ và tên chỉ được chứa chữ cái và khoảng trắng.";
+        }
+      }
+
+      // bat buoc phai co khoang trang phan cach
+      if (!hasSpace) {
+        return "Vui lòng nhập đầy đủ họ và tên, các từ phải cách nhau bằng khoảng trắng.";
+      }
+
+      return "";
+    }
 
   // chuan hoa cac truong du lieu còn lại
   const value = normalizeText(input);
@@ -376,12 +460,35 @@
         verified.clear();
       });
 
+      // Kết quả kiểm tra trước đó chỉ có giá trị với nội dung cũ.
+      const applyFullName = () => {
+
+        const input = fields.fullName;
+
+       // kiem tra du lieu goc
+        if (!validateField("fullName")) {
+          return;
+        }
+
+        const formatted = normalizeFullName(input.value);
+
+        if (formatted === input.value) {
+          return;
+        }
+        cancelCheck("fullName");
+
+        verified.delete("fullName");
+
+        input.value = formatted;
+      };
+
       const checkField = async (name, check) => {
         check.timer = null;
         const current = () => pending.get(name) === check && fields[name].value === check.value;
         try {
           const key = serverField(name);
-          const result = await EmployeeService.validateEmployeeField(key, check.value);
+          const value = name === "fullName" ? normalizeFullName(check.value) : check.value;
+          const result = await EmployeeService.validateEmployeeField(key, value);
           if (!current()) return;
           setFieldError(name, result.errors[key] || "");
           if (result.valid) verified.set(name, check.value);
@@ -408,6 +515,7 @@
         });
 
         addListener(input, "blur", () => {
+          if (name === "fullName") applyFullName();
           const check = pending.get(name);
           if (check && check.timer !== null) {
             window.clearTimeout(check.timer);
@@ -429,21 +537,20 @@
         event.preventDefault();
         if (isSubmitting) return;
         cancelChecks();
+        applyFullName();
         if (!validateAll()) return;
 
         // Khởi tạo dữ liệu gửi dến Backend
         const payload = {};
 
         for (const name of Object.keys(fields)) {
-         const raw = fields[name].value;
-
-         // Giữ nguyên dữ liệu số và dữ liệu lựa chọn
-         const preServeRaw = 
+          const raw = fields[name].value;
+          const preserveRaw =
+            name === "fullName" ||
             name === "trainingCourse" ||
             name === "trainingClass" ||
             Object.hasOwn(FIELD_OPTIONS, name);
-
-         payload[serverField(name)] = preServeRaw ? raw : normalizeText(raw);   
+          payload[serverField(name)] = preserveRaw ? raw : normalizeText(raw);
         }
 
         // Chuẩn hoá số điện thoại
