@@ -58,9 +58,32 @@ class EmployeeValidator {
    * khoảng trắng, nháy đơn, dấu chấm hoặc gạch nối giữa các phần tên.
    */
   validateFullName(name) {
+    // kiem tra du lieu rong va do dai
     this.validateText_(name, "Họ và tên", 2);
-    if (!/^\p{L}[\p{L}\p{M}]*(?:[ '’.-]\p{L}[\p{L}\p{M}]*)*$/u.test(name)) {
-      throw new EmployeeError("Họ và tên chỉ được chứa chữ, khoảng trắng, dấu chấm, gạch nối hoặc dấu nháy đơn.");
+
+    const fullName = name.normalize("NFC").trim();
+
+    // Danh dau su ton tai cua khoang trang
+    let hasSpace = false;
+
+    // duyet qua tung ki tu
+    for (const character of fullName) {
+
+      // kiem tra khoang trang
+      if (character.trim() === "") {
+        hasSpace = true;
+        continue;
+      }
+
+      // kiem tra chu cai
+      if (!employeeNameLetter_(character)) {
+        throw new EmployeeError("Họ và tên chỉ được chứa chữ cái và khoảng trắng.");
+      }
+    }
+
+    // bat buoc phai co khoang trang phan cach
+    if (!hasSpace) {
+      throw new EmployeeError("Vui lòng nhập đầy đủ họ và tên, các từ phải cách nhau bằng khoảng trắng.");
     }
   }
 

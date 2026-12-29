@@ -143,6 +143,51 @@ function employeeText_(value) {
   return typeof value === "string" ? value.normalize("NFC").trim().replace(/\s+/g, " ") : "";
 }
 
+// Kiểm tra chữ cái có dấu và không dấu
+function employeeNameLetter_(character) {
+  const letter = character.normalize("NFD")[0].toLowerCase();
+
+  return (letter >= "a" && letter <= "z") || letter === "đ";
+}
+
+// Chuẩn hóa từng từ trong họ tên
+function employeeNameWord_(word) {
+
+  for (const character of word) {
+    if (!employeeNameLetter_(character)) {
+      return word;
+    }
+  }
+
+  const lower = word.toLowerCase();
+
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** Chuẩn hóa tên từ mọi nguồn gửi, giữ nguyên dấu câu để Validator kiểm tra vị trí. */
+function employeeFullName_(value) {
+  if (typeof value !== "string") return "";
+  const text = value.normalize("NFC").trim();
+  if (text.length < 2) return text;
+  const result = [];
+  let word = "";
+  for (const character of text) {
+    const isSpace = character.trim() === "";
+    if (!isSpace && !"'’.-".includes(character)) {
+      word += character;
+      continue;
+    }
+    if (word) {
+      result.push(employeeNameWord_(word));
+      word = "";
+    }
+    if (!isSpace) result.push(character);
+    else if (result[result.length - 1] !== " ") result.push(" ");
+  }
+  if (word) result.push(employeeNameWord_(word));
+  return result.join("");
+}
+
 /** Tạo khóa so sánh bằng chữ thường, giữ dấu tiếng Việt khi tìm kiếm và kiểm tra trùng. */
 function employeeKey_(value) {
   return employeeText_(value).toLowerCase();
