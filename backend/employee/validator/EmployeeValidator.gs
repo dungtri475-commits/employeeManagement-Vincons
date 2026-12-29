@@ -109,10 +109,29 @@ class EmployeeValidator {
     }
   }
 
-  /** Khóa đào tạo và lớp phải là chuỗi không rỗng chỉ gồm chữ số từ 0 đến 9. */
+  /** 
+   * Khóa đào tạo và lớp 
+   * phải là chuỗi không rỗng chỉ gồm chữ số từ 1 den 2 chu so. 
+   */
   validateDigits(value) {
-    if (typeof value !== "string" || !EMPLOYEE_DIGITS_.test(value)) {
-      throw new EmployeeError("Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số");
+
+    const digitError = "Dữ liệu không hợp lệ. Vui lòng nhập đúng kí tự số";
+
+    // Kiem tra kieu du lieu va chuoi rong
+    if (typeof value !== "string" || value === "") {
+      throw new EmployeeError(digitError);
+    }
+
+    // kiem tra tung ki tu
+    for (const character of value) {
+      if (character < "0" || character > "9") {
+        throw new EmployeeError(digitError);
+      }
+    }
+
+    // kiem tra do dai toi da
+    if (value.length > 2) {
+      throw new EmployeeError("Chỉ được nhập tối đa 2 chữ số.")
     }
   }
 

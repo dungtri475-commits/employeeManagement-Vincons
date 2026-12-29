@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const { createRuntime, record, header, storedRow, assertSavedRow } = require("./runtime.cjs");
+const { error } = require("node:console");
 
 test("normalize eight fields, generate time, STT and class code, then write A:H once", () => {
   const { api, state } = createRuntime();
@@ -78,7 +79,7 @@ for (const field of ["trainingCourse", "classNumber"]) {
 test("round-trip all dropdown choices, long courses and leading zeros", () => {
   const { api, state } = createRuntime();
   state.caller = "owner@example.test";
-  const courses = ["0", "007", "12345678901234567890", "10", "03"];
+  const courses = ["0", "07", "99", "10", "03"];
   const levels = ["Phụ trợ", "Bậc 3", "Bậc 2", "Bậc 1", "Bậc 3"];
   for (const [i, subject] of ["COPPHA", "COTTHEP", "XAY", "SONBA", "TRAT"].entries()) {
     const data = {
@@ -202,3 +203,32 @@ test("reject a grid narrower than A:H before accessing its cells", () => {
   assert.deepEqual(state.reads, []);
   assert.deepEqual(state.rows, []);
 });
+
+
+for (const field of ["trainingCourse", "classNumber"]) {
+
+  test(field + "rejects more than two digits", () => {
+    const { api, state } = createRuntime();
+
+    for (const value of ["001", "123", "9999"]) {
+      const input = { 
+        ...record,
+        [field]:value
+      };
+
+      const message = "Chỉ được nhập tối đa 2 chữ số.";
+
+      assert.equal(
+        api.validateEmployeeField(field, value).errors[field],
+        message
+      );
+
+      assert.throws(
+        () => api.saveEmployee(input),
+        error => error.fields[field] === message
+      );
+    }
+
+    assert.deepEqual(state.events, []);
+  });
+}

@@ -11,14 +11,14 @@ const record = {
   employeeId: "00123",
   fullName: "Kiểm Thử",
   subject: "COPPHA",
-  trainingCourse: "0123",
+  trainingCourse: "12",
   classNumber: "01",
   skillLevel: "Bậc 3",
   phoneNumber: "0900000000",
 };
 const storedRow = [
   new Date("2026-01-02T03:04:05Z"), "=ROW()-1", "04", "00123", "Kiểm Thử",
-  "CG.COPPHA.0123.01", "Bậc 3", "0900000000",
+  "CG.COPPHA.12.01", "Bậc 3", "0900000000",
 ];
 
 function assertSavedRow(row) {
